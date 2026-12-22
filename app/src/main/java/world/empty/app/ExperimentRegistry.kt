@@ -193,6 +193,7 @@ fun ExperimentHome(
     if (showCreate) {
         CreateExperimentDialog(
             busy = busy,
+            serverMessage = message,
             onDismiss = { if (!busy) showCreate = false },
             onCreate = onCreate
         )
@@ -217,6 +218,7 @@ private fun HomeInfoCard(title: String, body: String) {
 @Composable
 private fun CreateExperimentDialog(
     busy: Boolean,
+    serverMessage: String,
     onDismiss: () -> Unit,
     onCreate: (String, String, String) -> Unit
 ) {
@@ -317,6 +319,7 @@ private fun CreateExperimentDialog(
                 }
                 Text(discoveryMessage, color = if (discoveryMessage.startsWith("Не удалось")) palette.error else palette.muted,
                     style = MaterialTheme.typography.bodySmall)
+                if (serverMessage.isNotBlank()) Text(serverMessage, color = palette.error, style = MaterialTheme.typography.bodySmall)
                 Surface(color = palette.elevated, shape = RoundedCornerShape(12.dp)) {
                     Text(
                         "Перед созданием приложение выполнит настоящий запрос к выбранной модели. Ключ сохранится только после успешной проверки.",
