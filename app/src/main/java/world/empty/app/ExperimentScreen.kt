@@ -73,7 +73,7 @@ fun ExperimentScreen(onBack: () -> Unit) {
                                 "(function(){return document.body ? document.body.innerText : '';})()"
                             ) { value ->
                                 if (continuation.isActive) {
-                                    val decoded = try { JSONObject().put("v", value).getString("v") } catch (_: Exception) { value }
+                                    val decoded = try { JSONArray("[$value]").getString(0) } catch (_: Exception) { value }
                                     continuation.resume(decoded)
                                 }
                             }
@@ -135,7 +135,7 @@ fun ExperimentScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("Назад") }
             Text("ЭКСПЕРИМЕНТ", style = MaterialTheme.typography.titleMedium)
         }
-        Text("Начальное задание: исследуй открытые страницы, фиксируй наблюдения и проверяй источники. Причина устройства мира заранее не сообщается.")
+        Text("Начальное задание: исследуй открытые страницы, фиксируй наблюдения и проверяй источники. В архиве часть публичных человеческих записей датирована не позднее 12.12.2025. Сначала проверь полноту архива, даты и возможные технические объяснения. Не делай выводов заранее.")
         Spacer(Modifier.height(8.dp))
         AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(190.dp))
         Spacer(Modifier.height(8.dp))
