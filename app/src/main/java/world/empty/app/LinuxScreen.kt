@@ -22,6 +22,7 @@ fun LinuxScreen(onBack: () -> Unit) {
     var command by remember { mutableStateOf("uname -a && cat /etc/os-release") }
     var output by remember { mutableStateOf("EMPTY WORLD Linux · Debian arm64\nПроверка локальной Linux-среды…") }
     var busy by remember { mutableStateOf(false) }
+    var selectedProfile by remember { mutableStateOf("minimal") }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -33,6 +34,21 @@ fun LinuxScreen(onBack: () -> Unit) {
         Text("Rootfs: " + if (installed) "установлен" else "не установлен")
         Text("Размер rootfs: ${"%.1f".format(linux.storageBytes() / 1048576.0)} МБ")
         if (!installed) {
+            Text("Выберите комплект Linux", style = MaterialTheme.typography.titleMedium)
+            listOf(
+                Triple("minimal", "Минимальный · около 250 МБ", "Интернет, оболочка и базовые команды. Возможности ограничены."),
+                Triple("standard", "Средний · около 500 МБ", "Дополнительные системные утилиты, архивы и диагностика."),
+                Triple("extended", "Расширенный · около 1 ГБ", "Более широкий набор инструментов; не включает всё.")
+            ).forEach { (id, title, description) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RadioButton(selected = selectedProfile == id, onClick = { selectedProfile = id })
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        Text(description, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Text("Размеры ориентировочные. Фактический объём зависит от Debian и зависимостей. После установки любого комплекта дополнительные материалы выбираются отдельно в Профиле.")
             Button(
                 enabled = !busy && linux.engineAvailable(),
                 onClick = {
@@ -41,15 +57,22 @@ fun LinuxScreen(onBack: () -> Unit) {
                         output = "Подготовка Linux…"
                         try {
                             linux.install { output = it }
+                            val profilePackages = when (selectedProfile) {
+                                "standard" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "nano", "procps", "unzip", "zip", "less", "file")
+                                "extended" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "nano", "procps", "unzip", "zip", "less", "file", "git", "python3", "build-essential", "nodejs", "npm", "vim", "htop")
+                                else -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping")
+                            }
+                            output = "Установка выбранного комплекта…"
+                            linux.installPackages(profilePackages)
                             installed = true
-                            output = "Debian arm64 установлен локально. Выполните uname -a для проверки."
+                            output = "Комплект установлен. Дополнительные материалы доступны в разделе Профиль.\n" + linux.readinessReport()
                         } catch (e: Exception) {
                             output = "Ошибка установки: ${e.message}"
                         } finally { busy = false }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Установка…" else "Скачать и установить Debian") }
+            ) { Text(if (busy) "Установка…" else "Установить выбранный комплект") }
             if (!linux.engineAvailable()) {
                 Text("PRoot engine не найден в APK. Сборка должна включать нативные библиотеки arm64.", color = MaterialTheme.colorScheme.error)
             }
