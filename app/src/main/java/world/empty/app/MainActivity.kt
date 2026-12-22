@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
                     val arr = org.json.JSONArray(prefs.getString("messages", "[]"))
                     (0 until arr.length()).map { arr.optString(it) }
                 } catch (_: Exception) { emptyList() }
-                store.change { it.copy(messages = saved, readiness = linux.readinessReport(),
+                store.change { it.copy(messages = saved, readiness = linux.readinessReport(), selectedModel = modelPrefs.getString("id", it.selectedModel) ?: it.selectedModel,
                     apiMessage = if (keyStore.hasKey()) "API-ключ уже сохранён в Android Keystore." else "Подключите API для запуска одного ИИ.") }
                 if (linux.isInstalled()) store.change { it.copy(setupStep = 3) }
             }
@@ -136,7 +136,8 @@ class MainActivity : ComponentActivity() {
                                 else scope.launch {
                                     store.change { it.copy(extraBusy = true, extraMessage = "Установка выбранных пакетов…") }
                                     try {
-                                        val result = linux.installPackages(selected)
+                                        val packagesToInstall = selected.flatMap { if (it == "nano") listOf("nano", "vim") else listOf(it) }
+                                        val result = linux.installPackages(packagesToInstall)
                                         store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1600), setupStep = 2, readiness = linux.readinessReport()) }
                                     } catch (e: Exception) {
                                         store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
@@ -173,7 +174,7 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     store.change { it.copy(apiBusy = true, apiMessage = "Проверяем доступ к моделям Google…") }
                                     try {
-                                        val result = GeminiApi.validate(state.apiKey.trim())
+                                        val result = GeminiApi.validate(state.apiKey.trim(), state.selectedModel.trim())
                                         keyStore.save(state.apiKey.trim())
                                         modelPrefs.edit().putString("id", result.id).putString("display_name", result.displayName)
                                             .putLong("input_limit", result.inputTokenLimit).putLong("output_limit", result.outputTokenLimit)
@@ -192,8 +193,8 @@ class MainActivity : ComponentActivity() {
                                     store.change { it.copy(extraBusy = true, extraMessage = "${action}: $pkg") }
                                     try {
                                         val result = when (action) {
-                                            "install" -> linux.installPackages(listOf(pkg))
-                                            "remove" -> linux.removePackages(listOf(pkg))
+                                            "install" -> linux.installPackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
+                                            "remove" -> linux.removePackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             else -> linux.updatePackages()
                                         }
                                         store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1800), readiness = linux.readinessReport()) }
@@ -393,6 +394,8 @@ private fun MainShell(
 @Composable
 private fun TelemetryPanel() {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
+    val keyStore = remember { ApiKeyStore(context) }
     val meter = remember { ResourceMeter(context) }
     var snapshot by remember { mutableStateOf(meter.snapshot()) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); snapshot = meter.snapshot() } }
@@ -406,6 +409,9 @@ private fun TelemetryPanel() {
             Column(horizontalAlignment = Alignment.End) {
                 Text("БАТАРЕЯ · ВИРТУАЛЬНАЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                 Text("${snapshot.chargePercent}%", color = EwAmber, fontFamily = FontFamily.Monospace)
+                val sleep = prefs.getLong("sleep_until", 0L) > System.currentTimeMillis()
+                val agentState = when { sleep -> "Сон"; !keyStore.hasKey() -> "Нет API-ресурса"; snapshot.chargePercent < 20 -> "Экономия"; prefs.getBoolean("auto_resume", false) -> "Работа"; else -> "Ожидание" }
+                Text("АГЕНТ · $agentState", color = EwAmber, style = MaterialTheme.typography.labelSmall)
                 Text("ОБРАЗ МИРА · ОЦЕНКА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
