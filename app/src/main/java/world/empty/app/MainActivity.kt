@@ -522,7 +522,7 @@ private fun JournalPanel() {
 private fun SettingsPanel(
     state: UiState, usedBytes: Long, limitBytes: Long, onKey: (String) -> Unit, onVisible: (Boolean) -> Unit,
     onModel: (String) -> Unit, onCheckApi: () -> Unit, onDeleteKey: () -> Unit, onRefresh: () -> Unit,
-    onOpenLinuxTools: () -> Unit, onExtraAction: (String, String) -> Unit, installed: Set<String>,
+    onExtraAction: (String, String) -> Unit, installed: Set<String>,
     linuxInstalled: Boolean, readiness: String, onRestartSetup: () -> Unit
 ) {
     val context = LocalContext.current
