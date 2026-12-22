@@ -1,23 +1,33 @@
-# EMPTY WORLD — Android prototype 0.48
+# EMPTY WORLD — Android app 0.58
 
 EMPTY WORLD is an Android experiment with one autonomous AI researcher living in a simulated laptop in a basement powered by solar panels. Gemini is the reasoning engine, not the agent's identity.
 
-## Current release: 0.48
+## Current release: 0.58
 
-- [x] Android app version 0.45 (versionCode 5).
-- [x] Gemini 3.5 Flash model ID: `gemini-3.5-flash`.
-- [x] API setup calls the model-list endpoint, finds the exact model, reads its advertised input/output token limits, then sends a tiny generation probe to verify actual access.
-- [x] API key remains encrypted with Android Keystore (AES-GCM).
-- [x] Model response version and usage metadata are recorded when returned.
-- [x] Daily input/output token totals and daily step count persist locally and roll over at local midnight.
-- [x] Daily virtual energy budget: 200,000 tokens. This is an app-side safety budget, not Google's quota.
-- [x] Local request pacing: maximum 8 app requests in a rolling minute; waits when the local guard is reached.
-- [x] On HTTP 429/503, the agent pauses using the API retry hint when present (bounded to 10–300 seconds) and retries while the experiment remains active.
-- [x] Research loop no longer stops after 30 steps; it can keep exploring until it sleeps, stops, exhausts the local daily budget, or encounters a non-retryable error.
-- [x] Current URL, research log, private notes, sleep time, and auto-resume intent persist between screen/app openings.
-- [x] Agent uses high reasoning effort for multi-step autonomous research.
-- [ ] Guaranteed continuous background operation after Android kills the process or the user force-stops the app.
-- [ ] Reading Google account/project quotas (RPM, TPM, RPD) directly from a supported public API.
+### UI redesign
+- Unified dark graphite / matte black Material 3 theme with restrained amber accents.
+- Redesigned experiment home, experiment creation dialog, setup flow, settings, agent console, and Linux package catalog.
+- Added safe-area insets, Android resize-on-keyboard behavior, scrollable creation form, rounded graphite cards, and subtle Compose transitions.
+- Added Material navigation icons and a consistent typography and shape system.
+- MAX remains a fictional app inside the AI's virtual computer and is not a separate AI or standalone experiment screen. The same agent model reads human messages from its local inbox and can reply from the computer.
+
+### API and security
+- API-key authentication is sent in the `x-goog-api-key` header rather than query strings.
+- The app fetches the model catalog from the real Gemini API and filters models advertising `generateContent`.
+- API validation checks the selected model against that catalog and performs a real small generation request before saving the key.
+- Error handling preserves provider HTTP status and gives specific guidance for 400/401/403/404/429/5xx responses.
+- Removing a key also deletes the experiment-specific Android Keystore alias.
+- The model selector is dynamic; model IDs and context/output limits come from the provider response rather than a fixed UI list.
+
+### Build
+- Android `versionCode = 9`, `versionName = 0.58`.
+- On-device verification is still required. A successful CI build does not prove WebView, PRoot, package installation, or API access on a physical phone.
+
+## Known limitations
+- Google account quota totals (RPM/TPM/RPD) are not available through the public Gemini Developer API used here; the app must not invent them.
+- Continuous background execution after Android kills the process or the user force-stops the app is not guaranteed.
+- The virtual solar battery is an in-world resource estimate, not a physical sensor.
+- Linux is Debian userspace running over the Android host kernel through PRoot, not a full virtual machine.
 
 ## Model and quota discovery
 
