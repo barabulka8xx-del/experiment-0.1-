@@ -61,8 +61,8 @@ fun LinuxScreen(onBack: () -> Unit) {
                         try {
                             linux.install { output = it }
                             val profilePackages = when (selectedProfile) {
-                                "standard" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "nano", "procps", "unzip", "zip", "less", "file")
-                                "extended" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "nano", "procps", "unzip", "zip", "less", "file", "git", "python3", "build-essential", "nodejs", "npm", "vim", "htop")
+                                "standard" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "procps", "unzip", "zip", "less", "file")
+                                "extended" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "procps", "unzip", "zip", "less", "file", "psmisc", "lsof", "tree", "rsync", "strace")
                                 else -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping")
                             }
                             output = "Установка выбранного комплекта…"
