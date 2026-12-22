@@ -95,17 +95,18 @@ fun ExperimentScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        val wakeAt = prefs.getLong("sleep_until", 0L)
+    LaunchedEffect(sleepUntil) {
+        val wakeAt = sleepUntil
         if (wakeAt > 0L) {
-            sleepUntil = wakeAt
             val wait = wakeAt - System.currentTimeMillis()
             if (wait > 0L) delay(wait)
-            prefs.edit().remove("sleep_until").apply()
-            sleepUntil = 0L
-            status = "ИИ проснулся. Восстанавливаю исследование."
-            resource = meter.snapshot()
-            if (!apiKey.isNullOrBlank() && resource.remainingTokens > 0L) running = true
+            if (prefs.getLong("sleep_until", 0L) == wakeAt) {
+                prefs.edit().remove("sleep_until").apply()
+                sleepUntil = 0L
+                status = "ИИ проснулся. Восстанавливаю исследование."
+                resource = meter.snapshot()
+                if (prefs.getBoolean("auto_resume", false) && !apiKey.isNullOrBlank()) running = true
+            }
         } else if (prefs.getBoolean("auto_resume", false) && !apiKey.isNullOrBlank()) {
             status = "Восстанавливаю сохранённый исследовательский цикл."
             running = true
@@ -125,10 +126,13 @@ fun ExperimentScreen(onBack: () -> Unit) {
                     try {
                         resource = meter.snapshot()
                         if (resource.remainingTokens <= 0L) {
-                            status = "Дневной виртуальный энергетический бюджет исчерпан. Продолжу завтра."
-                            addLog("ЭНЕРГОСБЕРЕЖЕНИЕ · Дневной внутренний бюджет исчерпан.")
-                            running = false
-                            break
+                            status = "Дневной бюджет исчерпан. Ноутбук ждёт ежедневного восстановления энергии."
+                            if (!log.contains("Дневной внутренний бюджет исчерпан")) {
+                                addLog("ЭНЕРГОСБЕРЕЖЕНИЕ · Дневной внутренний бюджет исчерпан. Ожидаю сброса в полночь.")
+                            }
+                            delay(60_000L)
+                            resource = meter.snapshot()
+                            continue
                         }
                         val pacing = meter.millisUntilMinuteSlot()
                         if (pacing > 0L) {
