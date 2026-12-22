@@ -163,8 +163,12 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                         meter.markRequest()
                         val maxInbox = try {
                             val savedMax = JSONArray(prefs.getString("max_messages", "[]"))
-                            (0 until savedMax.length()).joinToString("\n") { savedMax.optString(it) }
-                        } catch (_: Exception) { "" }
+                            val lines = (0 until savedMax.length()).map { savedMax.optString(it) }
+                            val lastHuman = lines.indexOfLast { it.startsWith("Человек ·") }
+                            val lastAgent = lines.indexOfLast { it.startsWith("ИИ ·") }
+                            val pending = if (lastHuman > lastAgent) lines[lastHuman] else "Нет новых входящих сообщений."
+                            lines.takeLast(30).joinToString("\n") + "\n\nСостояние входящих: " + pending
+                        } catch (_: Exception) { "Нет новых входящих сообщений." }
                         val decision = ExperimentAgent.decide(apiKey, currentUrl, pageText, log, resourceStatus, modelId, maxInbox)
                         meter.record(decision.inputTokens, decision.outputTokens)
                         meter.recordStep()
