@@ -177,8 +177,9 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     store.change { it.copy(apiBusy = true, apiMessage = "Проверяем доступ к моделям Google…") }
                                     try {
-                                        val result = GeminiApi.validate(state.apiKey.trim(), state.selectedModel.trim())
-                                        keyStore.save(state.apiKey.trim())
+                                        val enteredKey = state.apiKey.trim().ifBlank { keyStore.read().orEmpty() }
+                                        val result = GeminiApi.validate(enteredKey, state.selectedModel.trim())
+                                        keyStore.save(enteredKey)
                                         modelPrefs.edit().putString("id", result.id).putString("display_name", result.displayName)
                                             .putLong("input_limit", result.inputTokenLimit).putLong("output_limit", result.outputTokenLimit)
                                             .putString("version", result.version).apply()
@@ -542,7 +543,7 @@ private fun SettingsPanel(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = { TextButton(onClick = { onVisible(!state.apiVisible) }) { Text(if (state.apiVisible) "Скрыть" else "Показать") } }
             )
-            Button(onClick = onCheckApi, enabled = state.apiKey.isNotBlank() && !state.apiBusy, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onCheckApi, enabled = (state.apiKey.isNotBlank() || keyStore.hasKey()) && !state.apiBusy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.apiBusy) "Проверка…" else "Проверить API и сохранить")
             }
             if (keyStore.hasKey()) OutlinedButton(onClick = onDeleteKey, modifier = Modifier.fillMaxWidth()) { Text("Удалить сохранённый ключ") }
