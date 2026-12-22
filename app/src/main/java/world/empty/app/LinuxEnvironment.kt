@@ -10,8 +10,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
 
-class LinuxEnvironment(private val context: Context) {
-    private val root = File(context.filesDir, "empty-world/linux/debian")
+class LinuxEnvironment(private val context: Context, experimentId: String = "default") {
+    private val safeExperimentId = experimentId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
+    private val root = File(context.filesDir, "empty-world/experiments/$safeExperimentId/linux/debian")
     private val marker = File(root, ".empty-world-installed")
     private val proot = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
     private val loader = File(context.applicationInfo.nativeLibraryDir, "libproot-loader.so")
