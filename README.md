@@ -31,7 +31,7 @@ EMPTY WORLD is an Android experiment with one autonomous AI researcher living in
 
 ## Model and quota discovery
 
-The setup flow requests `GET /v1beta/models`, selects `gemini-3.5-flash` only when the model advertises `generateContent`, and reads `inputTokenLimit` and `outputTokenLimit`. It then sends a tiny `generateContent` test request. A model appearing in the model list alone does not guarantee that a project can generate with it, so the live probe is also required.
+The setup flow requests `GET /v1beta/models`, filters for models advertising `generateContent`, lets the user select an actual model ID from the returned catalog, and reads `inputTokenLimit` and `outputTokenLimit`. It then sends a tiny `generateContent` test request. The model list is refreshed against the user's API key and is not a hardcoded catalog. A model appearing in the model list alone does not guarantee that a project can generate with it, so the live probe is also required.
 
 The Gemini Developer API does not provide a universal account quota balance or a supported endpoint exposing every project's RPM, TPM, and RPD limits to this app. Therefore:
 - advertised model context/output limits are shown as model capabilities, not account quotas;
@@ -92,7 +92,7 @@ Only the app repository is used for application code. The Idea repository is doc
 - [x] The profile screen displays Linux readiness diagnostics: installation state, device ABI, available RAM, app-partition free space, network connectivity, and measured Debian rootfs size.
 - [x] Browser notes and agent notes now use the same local preference store, so agent notes can be seen in the browser UI for matching URLs.
 - [x] Added local MAX-style simulator and local messenger prototypes. Their messages are fictional/local and are not sent to real services.
-- [x] Agent command list includes `/status`, `/save`, `/sleep HH:mm`, and `/help`. The agent does not have a `/stop` command. The visible user pause control is separate.
+- [x] Agent command list includes `/status`, `/save`, `/sleep HH:mm`, and `/help`. A separate user pause control is available; the agent has no `/stop` command.
 - [ ] MAX still needs realistic fictional profiles, feeds, and navigation; current implementation is a minimal local message/feed prototype.
 - [ ] Messenger is currently a local transcript prototype; it is not yet connected to the autonomous agent as a live two-way conversation.
 - [ ] Linux package catalogue does not yet display exact per-package download/install sizes before confirmation; APT reports dependency and size calculations during installation.
@@ -122,8 +122,6 @@ Version 0.47 retains V1 scope: one AI agent. Multi-agent/V2 functionality is not
 
 ### v0.47 command update
 
-- The agent may issue `/stop` to end its current research cycle and clear automatic continuation. This is not a permanent shutdown or an irreversible sleep state; the user can start a new cycle later.
-- The observer displays `/stop` alongside the other agent commands when it appears in the activity log.
 
 
 ## Release 0.48 — multiple isolated experiments and in-computer MAX
