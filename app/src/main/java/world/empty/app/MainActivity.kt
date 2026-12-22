@@ -407,7 +407,7 @@ private fun MainShell(
             } else {
                 SettingsPanel(
                     state, usedBytes, limitBytes, onKey, onVisible, onModel, onCheckApi, onDeleteKey,
-                    apiConnected, onRefreshReadiness, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
+                    onRefreshReadiness, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
                 )
             }
         }
@@ -431,7 +431,7 @@ private fun TelemetryPanel() {
     CardBox {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("API · ФАКТИЧЕСКИЙ РАСХОД", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                Text("АГЕНТ · ФАКТИЧЕСКИЕ ТОКЕНЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                 Text("${snapshot.dailyInputTokens + snapshot.dailyOutputTokens} токенов", fontFamily = FontFamily.Monospace)
                 Text("Остаток локального бюджета: ${snapshot.remainingTokens}", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
