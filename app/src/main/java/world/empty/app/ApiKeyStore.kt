@@ -73,8 +73,30 @@ object GeminiApi {
                     (0 until methods.length()).any { methods.optString(it) == "generateContent" }) { found = m; break }
             }
             val m = found ?: throw IllegalStateException("API-ключ принят, но модель $MODEL_ID не доступна этому проекту.")
-            GeminiModelInfo(MODEL_ID, m.optString("displayName", "Gemini 3.5 Flash"),
+            val info = GeminiModelInfo(MODEL_ID, m.optString("displayName", "Gemini 3.5 Flash"),
                 m.optLong("inputTokenLimit", 0L), m.optLong("outputTokenLimit", 0L), m.optString("version", "unknown"))
+            val probe = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL_ID:generateContent?key=$key")
+                .openConnection() as HttpURLConnection
+            try {
+                probe.requestMethod = "POST"; probe.connectTimeout = 15000; probe.readTimeout = 20000
+                probe.doOutput = true
+                probe.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                val testBody = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
+                    JSONArray().put(JSONObject().put("text", "Reply with OK.")))))
+                    .put("generationConfig", JSONObject().put("maxOutputTokens", 4))
+                probe.outputStream.use { it.write(testBody.toString().toByteArray(Charsets.UTF_8)) }
+                val probeCode = probe.responseCode
+                val probeBody = (if (probeCode in 200..299) probe.inputStream else probe.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (probeCode !in 200..299) {
+                    val reason = try { JSONObject(probeBody).getJSONObject("error").optString("message") }
+                        catch (_: Exception) { "HTTP $probeCode" }
+                    throw IllegalStateException("Модель найдена, но тестовый generateContent не прошёл: $reason")
+                }
+                if (!JSONObject(probeBody).has("candidates"))
+                    throw IllegalStateException("Тестовый запрос прошёл без ответа модели.")
+            } finally { probe.disconnect() }
+            info
         } finally { c.disconnect() }
     }
 }
