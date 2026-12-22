@@ -220,7 +220,7 @@ fun ExperimentScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("ЭКСПЕРИМЕНТ · V0.3", style = MaterialTheme.typography.titleMedium)
+            Text("ЭКСПЕРИМЕНТ · V0.45", style = MaterialTheme.typography.titleMedium)
         }
         Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
