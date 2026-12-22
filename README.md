@@ -108,3 +108,9 @@ Version 0.45 is a functional prototype increment, not a claim that every item in
 - This release is a UI and integration increment. It does not claim on-device verification of Debian installation, API access, or agent behavior. The GitHub Actions build is the compilation check.
 
 Version 0.47 retains V1 scope: one AI agent. Multi-agent/V2 functionality is not included.
+
+
+### v0.47 command update
+
+- The agent may issue `/stop` to end its current research cycle and clear automatic continuation. This is not a permanent shutdown or an irreversible sleep state; the user can start a new cycle later.
+- The observer displays `/stop` alongside the other agent commands when it appears in the activity log.
