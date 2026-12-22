@@ -30,7 +30,8 @@ class MainActivity : ComponentActivity() {
         val budget = StorageBudget(root)
         setContent {
             MaterialTheme {
-                var browserOpen by remember { mutableStateOf(false) }\n                var experimentOpen by remember { mutableStateOf(false) }
+                var browserOpen by remember { mutableStateOf(false) }
+                var experimentOpen by remember { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize()) {
                     if (experimentOpen) {
                         ExperimentScreen(onBack = { experimentOpen = false })
@@ -40,7 +41,8 @@ class MainActivity : ComponentActivity() {
                         SetupScreen(
                             usedBytes = budget.usedBytes(),
                             limitBytes = budget.limitBytes(),
-                            onOpenBrowser = { browserOpen = true },\n                            onStartExperiment = { experimentOpen = true }
+                            onOpenBrowser = { browserOpen = true },
+                            onStartExperiment = { experimentOpen = true }
                         )
                     }
                 }
