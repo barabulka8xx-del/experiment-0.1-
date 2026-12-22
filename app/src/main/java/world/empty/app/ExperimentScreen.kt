@@ -177,7 +177,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                                 if (target.startsWith("https://") || target.startsWith("http://")) {
                                     pageLoaded = false
                                     currentUrl = target
-                                    prefs.edit().putString("current_url", target).apply()
+                                    prefs.edit().putString("current_url", target).putString("current_app", "browser").apply()
                                     webView.post { webView.loadUrl(target) }
                                     status = "ИИ открыл страницу: $target"
                                     delay(3500)
@@ -196,7 +196,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                                 if (reply.isNotBlank()) {
                                     val messages = try { JSONArray(prefs.getString("max_messages", "[]")) } catch (_: Exception) { JSONArray() }
                                     messages.put("ИИ · $reply")
-                                    prefs.edit().putString("max_messages", messages.toString()).apply()
+                                    prefs.edit().putString("max_messages", messages.toString()).putString("current_app", "MAX").apply()
                                     addLog("MAX · ИИ ответил в локальном мессенджере: $reply")
                                     status = "ИИ отправил ответ в MAX."
                                 } else addLog("MAX · Модель выбрала ответ, но текст пуст.")
