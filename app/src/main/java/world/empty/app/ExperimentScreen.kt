@@ -77,6 +77,11 @@ fun ExperimentScreen(onBack: () -> Unit) {
                 addLog("КОМАНДА /save · Приватная заметка: $note")
                 status = "ИИ сохранил заметку."
             }
+            command.equals("/help", true) -> {
+                val help = "Доступные команды: /status — ресурсы ноутбука; /save — сохранить заметку; /sleep ЧЧ:ММ — уснуть до указанного времени; /help — список команд."
+                addLog(help)
+                status = help
+            }
             command.startsWith("/sleep", true) -> {
                 val wakeAt = parseWakeTime(command)
                 if (wakeAt == null) {
