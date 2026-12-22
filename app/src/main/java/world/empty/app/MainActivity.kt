@@ -315,15 +315,15 @@ private fun basePackages(profile: String): List<String> = when (profile) {
     else -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping")
 }
 
-private data class ExtraPackage(val id: String, val title: String, val description: String, val download: String, val installed: String, val requirements: String)
+private data class ExtraPackage(val id: String, val title: String, val description: String, val requirements: String)
 private val extraCatalog = listOf(
-    ExtraPackage("python3", "Python 3", "Язык Python для скриптов и автоматизации.", "≈ 25–60 МБ", "≈ 100–180 МБ", "Debian arm64; pip устанавливается отдельно."),
-    ExtraPackage("git", "Git", "Версионирование исходного кода и работа с репозиториями.", "≈ 5–15 МБ", "≈ 35–60 МБ", "Нужен доступ к сети для удалённых репозиториев."),
-    ExtraPackage("nano", "Nano и Vim", "Текстовые редакторы в терминале.", "≈ 5–20 МБ", "≈ 20–50 МБ", "Устанавливаются как отдельные пакеты nano и vim."),
-    ExtraPackage("build-essential", "Компиляторы C/C++", "GCC, G++, make и базовые инструменты сборки.", "≈ 40–100 МБ", "≈ 180–350 МБ", "Необходим дополнительный запас диска и RAM."),
-    ExtraPackage("nodejs", "Node.js и npm", "Среда JavaScript и менеджер пакетов.", "≈ 20–60 МБ", "≈ 100–220 МБ", "Версия зависит от репозитория Debian."),
-    ExtraPackage("dnsutils", "Сеть и диагностика", "DNS-утилиты, ping, маршруты и диагностика.", "≈ 5–20 МБ", "≈ 20–60 МБ", "Часть базовых сетевых пакетов уже входит в профиль."),
-    ExtraPackage("htop", "Дополнительные системные утилиты", "Монитор процессов, архиваторы и файловые инструменты.", "≈ 5–25 МБ", "≈ 20–70 МБ", "Устанавливается из официального Debian APT.")
+    ExtraPackage("python3", "Python 3", "Язык Python для скриптов и автоматизации.", "Debian arm64; pip устанавливается отдельно."),
+    ExtraPackage("git", "Git", "Версионирование исходного кода и работа с репозиториями.", "Нужен доступ к сети для удалённых репозиториев."),
+    ExtraPackage("nano", "Nano и Vim", "Текстовые редакторы в терминале.", "Устанавливаются как отдельные пакеты nano и vim."),
+    ExtraPackage("build-essential", "Компиляторы C/C++", "GCC, G++, make и базовые инструменты сборки.", "Необходим дополнительный запас диска и RAM."),
+    ExtraPackage("nodejs", "Node.js и npm", "Среда JavaScript и менеджер пакетов.", "Версия зависит от репозитория Debian."),
+    ExtraPackage("dnsutils", "Сеть и диагностика", "DNS-утилиты, ping, маршруты и диагностика.", "Часть базовых сетевых пакетов уже входит в профиль."),
+    ExtraPackage("htop", "Дополнительные системные утилиты", "Монитор процессов, архиваторы и файловые инструменты.", "Устанавливается из официального Debian APT.")
 )
 
 @Composable
@@ -377,7 +377,7 @@ private fun SetupWizard(
                             Column(Modifier.weight(1f)) {
                                 Text(item.title, style = MaterialTheme.typography.titleMedium)
                                 Text(item.description, color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                                Text("Загрузка ${item.download} · после установки ${item.installed}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                                Text("Размер загрузки и место после установки рассчитывает APT по текущим репозиториям и зависимостям.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                                 Text(item.requirements, color = EwWarn, style = MaterialTheme.typography.labelSmall)
                             }
                         }
