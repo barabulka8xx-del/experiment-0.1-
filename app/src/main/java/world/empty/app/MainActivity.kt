@@ -7,58 +7,206 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+private val EwBg = Color(0xFF0A0C0F)
+private val EwCard = Color(0xFF12161C)
+private val EwSelected = Color(0xFF171D26)
+private val EwAmber = Color(0xFFE3B341)
+private val EwBorder = Color(0xFF222832)
+private val EwText = Color(0xFFF0F4F8)
+private val EwMuted = Color(0xFF8B949E)
+private val EwWarn = Color(0xFFD29922)
+private val EwOk = Color(0xFF3FB950)
+private val EwError = Color(0xFFF85149)
+
+private enum class MainTab { EXPERIMENT, SETTINGS }
+private enum class ExperimentView { PC, CHAT, MAX, JOURNAL }
+private data class UiState(
+    val setupStep: Int = 0,
+    val profile: String = "minimal",
+    val extras: Set<String> = emptySet(),
+    val tab: MainTab = MainTab.EXPERIMENT,
+    val experimentView: ExperimentView = ExperimentView.PC,
+    val sender: String = "Человек",
+    val draft: String = "",
+    val messages: List<String> = emptyList(),
+    val maxMessages: List<String> = listOf("Система · Симуляция MAX. Аккаунты и сообщения вымышлены."),
+    val apiKey: String = "",
+    val apiVisible: Boolean = false,
+    val apiMessage: String = "",
+    val apiBusy: Boolean = false,
+    val installBusy: Boolean = false,
+    val installProgress: String = "Ожидание",
+    val installPercent: Int = 0,
+    val extraBusy: Boolean = false,
+    val extraMessage: String = "",
+    val readiness: String = "",
+    val selectedModel: String = "gemini-3.5-flash"
+)
+
+private class UiStateStore {
+    val state = MutableStateFlow(UiState())
+    fun change(block: (UiState) -> UiState) = state.update(block)
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = filesDir.resolve("empty-world")
-        root.mkdirs()
+        val root = File(filesDir, "empty-world").apply { mkdirs() }
         val budget = StorageBudget(root)
         setContent {
-            MaterialTheme {
-                var browserOpen by remember { mutableStateOf(false) }
-                var linuxOpen by remember { mutableStateOf(false) }
-                var experimentOpen by remember { mutableStateOf(false) }
-                var profileOpen by remember { mutableStateOf(false) }
-                var maxOpen by remember { mutableStateOf(false) }
-                var messengerOpen by remember { mutableStateOf(false) }
-                Surface(Modifier.fillMaxSize()) {
-                    if (profileOpen) {
-                        ProfileScreen(onBack = { profileOpen = false })
-                    } else if (maxOpen) {
-                        MaxSimulatorScreen(onBack = { maxOpen = false })
-                    } else if (messengerOpen) {
-                        MessengerScreen(onBack = { messengerOpen = false })
-                    } else if (linuxOpen) {
-                        LinuxScreen(onBack = { linuxOpen = false })
-                    } else if (experimentOpen) {
-                        ExperimentScreen(onBack = { experimentOpen = false })
-                    } else if (browserOpen) {
-                        BrowserScreen(onBack = { browserOpen = false })
+            val store = remember { UiStateStore() }
+            val state by store.state.collectAsState()
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val linux = remember { LinuxEnvironment(context) }
+            val keyStore = remember { ApiKeyStore(context) }
+            val scope = rememberCoroutineScope()
+            val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
+            val modelPrefs = remember { context.getSharedPreferences("empty_world_model_info", 0) }
+
+            LaunchedEffect(Unit) {
+                val saved = try {
+                    val arr = org.json.JSONArray(prefs.getString("messages", "[]"))
+                    (0 until arr.length()).map { arr.optString(it) }
+                } catch (_: Exception) { emptyList() }
+                store.change { it.copy(messages = saved, readiness = linux.readinessReport(),
+                    apiMessage = if (keyStore.hasKey()) "API-ключ уже сохранён в Android Keystore." else "Подключите API для запуска одного ИИ.") }
+                if (linux.isInstalled()) store.change { it.copy(setupStep = 3) }
+            }
+
+            MaterialTheme(colorScheme = darkColorScheme(
+                primary = EwAmber, onPrimary = Color(0xFF17130A), background = EwBg,
+                surface = EwCard, onSurface = EwText, onBackground = EwText,
+                secondary = EwMuted, error = EwError
+            )) {
+                Surface(Modifier.fillMaxSize(), color = EwBg) {
+                    if (state.setupStep < 3) {
+                        SetupWizard(
+                            state = state,
+                            onProfile = { v -> store.change { it.copy(profile = v) } },
+                            onStep = { v -> store.change { it.copy(setupStep = v) } },
+                            onInstall = {
+                                scope.launch {
+                                    store.change { it.copy(installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
+                                    try {
+                                        linux.install { msg ->
+                                            store.change { old -> old.copy(installProgress = msg,
+                                                installPercent = Regex("(\\d+)%").find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: old.installPercent) }
+                                        }
+                                        val pkgs = basePackages(state.profile)
+                                        withContext(Dispatchers.IO) { linux.installPackages(pkgs) }
+                                        store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Базовый комплект установлен.") }
+                                    } catch (e: Exception) {
+                                        store.change { it.copy(installBusy = false, installProgress = "Ошибка: ${e.message ?: "неизвестно"}") }
+                                    }
+                                }
+                            },
+                            onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg) } },
+                            onInstallExtras = {
+                                val selected = state.extras.toList()
+                                if (selected.isEmpty()) store.change { it.copy(setupStep = 2, readiness = linux.readinessReport()) }
+                                else scope.launch {
+                                    store.change { it.copy(extraBusy = true, extraMessage = "Установка выбранных пакетов…") }
+                                    try {
+                                        val result = linux.installPackages(selected)
+                                        store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1600), setupStep = 2, readiness = linux.readinessReport()) }
+                                    } catch (e: Exception) {
+                                        store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
+                                    }
+                                }
+                            },
+                            onRefresh = { store.change { it.copy(readiness = linux.readinessReport()) } },
+                            onStart = { store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) } },
+                            onRetry = { store.change { it.copy(setupStep = 0) } }
+                        )
                     } else {
-                        SetupScreen(
+                        MainShell(
+                            state = state,
                             usedBytes = budget.usedBytes(),
                             limitBytes = budget.limitBytes(),
-                            onOpenBrowser = { browserOpen = true },
-                            onOpenLinux = { linuxOpen = true },
-                            onStartExperiment = { experimentOpen = true },
-                            onOpenProfile = { profileOpen = true },
-                            onOpenMax = { maxOpen = true },
-                            onOpenMessenger = { messengerOpen = true }
+                            onTab = { tab -> store.change { it.copy(tab = tab) } },
+                            onView = { view -> store.change { it.copy(experimentView = view) } },
+                            onDraft = { v -> store.change { it.copy(draft = v) } },
+                            onSender = { v -> store.change { it.copy(sender = v) } },
+                            onSend = {
+                                val line = "${state.sender} · ${state.draft.trim()}"
+                                val next = state.messages + line
+                                prefs.edit().putString("messages", org.json.JSONArray(next).toString()).apply()
+                                store.change { it.copy(messages = next, draft = "") }
+                            },
+                            onMaxSend = {
+                                val next = state.maxMessages + "Вы · ${state.draft.trim()}"
+                                store.change { it.copy(maxMessages = next, draft = "") }
+                            },
+                            onKey = { v -> store.change { it.copy(apiKey = v) } },
+                            onVisible = { v -> store.change { it.copy(apiVisible = v) } },
+                            onModel = { v -> store.change { it.copy(selectedModel = v) } },
+                            onCheckApi = {
+                                scope.launch {
+                                    store.change { it.copy(apiBusy = true, apiMessage = "Проверяем доступ к моделям Google…") }
+                                    try {
+                                        val result = GeminiApi.validate(state.apiKey.trim())
+                                        keyStore.save(state.apiKey.trim())
+                                        modelPrefs.edit().putString("id", result.id).putString("display_name", result.displayName)
+                                            .putLong("input_limit", result.inputTokenLimit).putLong("output_limit", result.outputTokenLimit)
+                                            .putString("version", result.version).apply()
+                                        store.change { it.copy(apiKey = "", apiBusy = false, apiMessage = "Подключено: ${result.displayName} · ${result.id}. Контекст ${result.inputTokenLimit} токенов.") }
+                                    } catch (e: Exception) {
+                                        store.change { it.copy(apiBusy = false, apiMessage = "Проверка не пройдена: ${e.message}") }
+                                    }
+                                }
+                            },
+                            onDeleteKey = { keyStore.clear(); store.change { it.copy(apiMessage = "API-ключ удалён из защищённого хранилища.") } },
+                            onRefreshReadiness = { store.change { it.copy(readiness = linux.readinessReport()) } },
+                            onOpenLinuxTools = { store.change { it.copy(tab = MainTab.SETTINGS) } },
+                            onExtraAction = { action, pkg ->
+                                scope.launch {
+                                    store.change { it.copy(extraBusy = true, extraMessage = "${action}: $pkg") }
+                                    try {
+                                        val result = when (action) {
+                                            "install" -> linux.installPackages(listOf(pkg))
+                                            "remove" -> linux.removePackages(listOf(pkg))
+                                            else -> linux.updatePackages()
+                                        }
+                                        store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1800), readiness = linux.readinessReport()) }
+                                    } catch (e: Exception) {
+                                        store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
+                                    }
+                                }
+                            },
+                            installedPackages = linux.installedPackages(),
+                            linuxInstalled = linux.isInstalled(),
+                            readiness = linux.readinessReport(),
+                            onLaunchAgent = { /* агент открывается отдельной существующей панелью через журнал */ },
+                            onRestartSetup = { store.change { it.copy(setupStep = 0) } }
                         )
                     }
                 }
@@ -67,218 +215,374 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun basePackages(profile: String): List<String> = when (profile) {
+    "standard" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "procps", "unzip", "zip", "less", "file")
+    "extended" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "procps", "unzip", "zip", "less", "file", "psmisc", "lsof", "tree", "rsync", "strace")
+    else -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping")
+}
+
+private data class ExtraPackage(val id: String, val title: String, val description: String, val download: String, val installed: String, val requirements: String)
+private val extraCatalog = listOf(
+    ExtraPackage("python3", "Python 3", "Язык Python для скриптов и автоматизации.", "≈ 25–60 МБ", "≈ 100–180 МБ", "Debian arm64; pip устанавливается отдельно."),
+    ExtraPackage("git", "Git", "Версионирование исходного кода и работа с репозиториями.", "≈ 5–15 МБ", "≈ 35–60 МБ", "Нужен доступ к сети для удалённых репозиториев."),
+    ExtraPackage("nano", "Nano и Vim", "Текстовые редакторы в терминале.", "≈ 5–20 МБ", "≈ 20–50 МБ", "Устанавливаются как отдельные пакеты nano и vim."),
+    ExtraPackage("build-essential", "Компиляторы C/C++", "GCC, G++, make и базовые инструменты сборки.", "≈ 40–100 МБ", "≈ 180–350 МБ", "Необходим дополнительный запас диска и RAM."),
+    ExtraPackage("nodejs", "Node.js и npm", "Среда JavaScript и менеджер пакетов.", "≈ 20–60 МБ", "≈ 100–220 МБ", "Версия зависит от репозитория Debian."),
+    ExtraPackage("dnsutils", "Сеть и диагностика", "DNS-утилиты, ping, маршруты и диагностика.", "≈ 5–20 МБ", "≈ 20–60 МБ", "Часть базовых сетевых пакетов уже входит в профиль."),
+    ExtraPackage("htop", "Дополнительные системные утилиты", "Монитор процессов, архиваторы и файловые инструменты.", "≈ 5–25 МБ", "≈ 20–70 МБ", "Устанавливается из официального Debian APT.")
+)
+
 @Composable
-private fun SetupScreen(
-    usedBytes: Long,
-    limitBytes: Long,
-    onOpenBrowser: () -> Unit,
-    onOpenLinux: () -> Unit,
-    onStartExperiment: () -> Unit,
-    onOpenProfile: () -> Unit,
-    onOpenMax: () -> Unit,
-    onOpenMessenger: () -> Unit
+private fun SetupWizard(
+    state: UiState, onProfile: (String) -> Unit, onStep: (Int) -> Unit, onInstall: () -> Unit,
+    onToggleExtra: (String) -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
+    onStart: () -> Unit, onRetry: () -> Unit
+) {
+    val context = LocalContext.current
+    val linux = remember { LinuxEnvironment(context) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(3) { index -> Box(Modifier.weight(1f).height(3.dp).background(if (index <= state.setupStep) EwAmber else EwBorder, RoundedCornerShape(4.dp))) }
+        }
+        Spacer(Modifier.height(20.dp))
+        when (state.setupStep) {
+            0 -> {
+                Text("Базовая Linux-среда", style = MaterialTheme.typography.headlineSmall)
+                Text("Linux userspace поверх ядра Android, не отдельная виртуальная машина. Интернет нужен уже на старте.", color = EwMuted)
+                Spacer(Modifier.height(18.dp))
+                ProfileChoice("Минимальный", "~250 МБ", "Эксперимент запустится, но с ограничениями", state.profile == "minimal", { onProfile("minimal") },
+                    listOf("Debian userspace, оболочка и базовые команды", "Пакетный менеджер, сеть и сертификаты", "Браузер остаётся на стороне Android/WebView"),
+                    listOf("Нет компиляторов и крупных сред разработки", "Часть действий потребует установки пакетов"))
+                ProfileChoice("Средний", "~500 МБ", "Больше системных возможностей и инструментов", state.profile == "standard", { onProfile("standard") },
+                    listOf("Всё из минимального", "Утилиты файлов, процессов, архивов и диагностики"),
+                    listOf("Больше места и дольше загрузка", "Языковые среды и крупные инструменты не включены"))
+                ProfileChoice("Расширенный", "~1000 МБ", "Расширенная Linux-среда", state.profile == "extended", { onProfile("extended") },
+                    listOf("Всё из среднего", "Дополнительные системные компоненты"),
+                    listOf("Максимальный объём загрузки", "Это не всё ПО; инструменты разработки выбираются отдельно"))
+                Text("Размеры — ориентиры. Реальный объём зависит от архитектуры и зависимостей.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Свободно на устройстве: ${formatGiB(context.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onInstall, enabled = !state.installBusy && linux.engineAvailable(), modifier = Modifier.fillMaxWidth()) {
+                    Text(if (state.installBusy) "Установка…" else "Установить комплект")
+                }
+                if (!linux.engineAvailable()) Text("PRoot engine отсутствует в этой сборке.", color = EwError)
+                if (state.installBusy || state.installProgress != "Ожидание") {
+                    Spacer(Modifier.height(8.dp)); LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth())
+                    Text(state.installProgress, fontFamily = FontFamily.Monospace, color = EwMuted)
+                }
+            }
+            1 -> {
+                Text("Дополнительные инструменты", style = MaterialTheme.typography.headlineSmall)
+                Text("Выберите нужное. Все пакеты загружаются из Debian APT; можно пропустить этот шаг.", color = EwMuted)
+                extraCatalog.forEach { item ->
+                    CardBox {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Checkbox(checked = item.id in state.extras, onCheckedChange = { onToggleExtra(item.id) })
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                Text(item.description, color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                                Text("Загрузка ${item.download} · после установки ${item.installed}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                                Text(item.requirements, color = EwWarn, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+                Text("Оценка выбранного объёма зависит от зависимостей APT; точный расчёт покажет установщик.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                if (state.extraMessage.isNotBlank()) Text(state.extraMessage, color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onStep(2); onRefresh() }, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text("Пропустить") }
+                    Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Установить выбранное") }
+                }
+            }
+            else -> {
+                Text("Проверка готовности", style = MaterialTheme.typography.headlineSmall)
+                val report = state.readiness.ifBlank { linux.readinessReport() }
+                val ready = report.contains("Можно запускать")
+                CardBox {
+                    Text(if (ready) "Можно запускать эксперимент" else "Нужно исправить", color = if (ready) EwOk else EwError, style = MaterialTheme.typography.titleMedium)
+                    Text(report, fontFamily = FontFamily.Monospace, color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                Button(onClick = onStart, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Начать эксперимент") }
+                OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к настройке") }
+                Text("Подключение API можно выполнить во вкладке Настройки.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileChoice(title: String, size: String, subtitle: String, selected: Boolean, onClick: () -> Unit, features: List<String>, cons: List<String>) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = if (selected) EwSelected else EwCard),
+        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) EwAmber else EwBorder)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = selected, onClick = onClick)
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(subtitle, color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(size, fontFamily = FontFamily.Monospace, color = EwAmber)
+            }
+            Text("ХАРАКТЕРИСТИКИ", color = EwOk, style = MaterialTheme.typography.labelSmall)
+            features.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            Spacer(Modifier.height(6.dp))
+            Text("МИНУСЫ", color = EwWarn, style = MaterialTheme.typography.labelSmall)
+            cons.forEach { Text("– $it", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@Composable
+private fun MainShell(
+    state: UiState, usedBytes: Long, limitBytes: Long, onTab: (MainTab) -> Unit, onView: (ExperimentView) -> Unit,
+    onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, onMaxSend: () -> Unit,
+    onKey: (String) -> Unit, onVisible: (Boolean) -> Unit, onModel: (String) -> Unit, onCheckApi: () -> Unit,
+    onDeleteKey: () -> Unit, onRefreshReadiness: () -> Unit, onOpenLinuxTools: () -> Unit,
+    onExtraAction: (String, String) -> Unit, installedPackages: Set<String>, linuxInstalled: Boolean,
+    readiness: String, onLaunchAgent: () -> Unit, onRestartSetup: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
+                Text(if (state.tab == MainTab.EXPERIMENT) "V0.47 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            }
+            Text("●  ${if (linuxInstalled) "LINUX READY" else "LINUX OFF"}", color = if (linuxInstalled) EwOk else EwError, style = MaterialTheme.typography.labelSmall)
+        }
+        HorizontalDivider(color = EwBorder)
+        Box(Modifier.weight(1f)) {
+            if (state.tab == MainTab.EXPERIMENT) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    TelemetryPanel()
+                    Spacer(Modifier.height(12.dp))
+                    ScrollableTabRow(selectedTabIndex = state.experimentView.ordinal, containerColor = EwBg, contentColor = EwAmber, edgePadding = 0.dp) {
+                        listOf("Экран ПК ИИ", "Чат", "MAX", "Журнал").forEachIndexed { i, title ->
+                            Tab(selected = state.experimentView.ordinal == i, onClick = { onView(ExperimentView.values()[i]) }, text = { Text(title, maxLines = 1) })
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    when (state.experimentView) {
+                        ExperimentView.PC -> PcObserver()
+                        ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend)
+                        ExperimentView.MAX -> MaxPanel(state, onDraft, onMaxSend)
+                        ExperimentView.JOURNAL -> JournalPanel()
+                    }
+                }
+            } else {
+                SettingsPanel(
+                    state, usedBytes, limitBytes, onKey, onVisible, onModel, onCheckApi, onDeleteKey,
+                    onRefreshReadiness, onOpenLinuxTools, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
+                )
+            }
+        }
+        NavigationBar(containerColor = EwCard, contentColor = EwText) {
+            NavigationBarItem(selected = state.tab == MainTab.EXPERIMENT, onClick = { onTab(MainTab.EXPERIMENT) },
+                icon = { Text("◉") }, label = { Text("Эксперимент") })
+            NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
+                icon = { Text("⚙") }, label = { Text("Настройки") })
+        }
+    }
+}
+
+@Composable
+private fun TelemetryPanel() {
+    val context = LocalContext.current
+    val meter = remember { ResourceMeter(context) }
+    var snapshot by remember { mutableStateOf(meter.snapshot()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); snapshot = meter.snapshot() } }
+    CardBox {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("API · ФАКТИЧЕСКИЙ РАСХОД", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                Text("${snapshot.dailyInputTokens + snapshot.dailyOutputTokens} токенов", fontFamily = FontFamily.Monospace)
+                Text("Остаток локального бюджета: ${snapshot.remainingTokens}", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("БАТАРЕЯ · ВИРТУАЛЬНАЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                Text("${snapshot.chargePercent}%", color = EwAmber, fontFamily = FontFamily.Monospace)
+                Text("ОБРАЗ МИРА · ОЦЕНКА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        LinearProgressIndicator({ snapshot.chargePercent / 100f }, Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
+        Text("Запросы за минуту: ${snapshot.requestsLastMinute}/8 · шаги сегодня: ${snapshot.stepsToday}", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        Text("Статус агента берётся из журнала; виртуальная батарея не является телеметрией физической солнечной панели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun PcObserver() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
+    var url by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
+    var pageTitle by remember { mutableStateOf("Публичная страница") }
+    var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
+    val webView = remember {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+            settings.allowFileAccess = false; settings.allowContentAccess = false
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, address: String) {
+                    url = address; pageTitle = view.title ?: address
+                    prefs.edit().putString("current_url", address).apply()
+                }
+            }
+            loadUrl(url)
+        }
+    }
+    DisposableEffect(webView) { onDispose { webView.stopLoading(); webView.destroy() } }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("НОУТБУК АГЕНТА · НАБЛЮДЕНИЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            Text("Только просмотр", color = EwAmber, style = MaterialTheme.typography.labelSmall)
+        }
+        CardBox(Modifier.weight(1f).fillMaxWidth()) {
+            Text("ЭКРАН МОНИТОРА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            Text(pageTitle, maxLines = 1, style = MaterialTheme.typography.titleSmall)
+            AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
+            Text("URL: $url", color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+        }
+        if (note.isNotBlank()) {
+            CardBox {
+                Text("ПРИВАТНАЯ ЗАМЕТКА · ЛОКАЛЬНО", color = EwError, style = MaterialTheme.typography.labelSmall)
+                Text(note, color = EwError)
+                Text("Не отправлена на сайт.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Text("Окно отображает открытую публичную страницу. Управление браузером и команды агента здесь отключены.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
+            FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.messages) { line -> CardBox { Text(line) } }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Сообщение") }, singleLine = true)
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onSend, enabled = state.draft.isNotBlank()) { Text("Отправить") }
+        }
+        Text("Локальный журнал сообщений. Отправка во внешние сети не выполняется.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSend: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Text("MAX · СИМУЛЯЦИЯ", color = EwAmber, style = MaterialTheme.typography.labelLarge)
+        Text("Все аккаунты, публикации и сообщения вымышлены и существуют только внутри приложения.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            items(state.maxMessages) { line -> CardBox { Text(line) } }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Тестовое сообщение") }, singleLine = true)
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onSend, enabled = state.draft.isNotBlank()) { Text("Опубликовать") }
+        }
+    }
+}
+
+@Composable
+private fun JournalPanel() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
+    var log by remember { mutableStateOf(prefs.getString("log", "") ?: "") }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); log = prefs.getString("log", "") ?: "" } }
+    Column(Modifier.fillMaxSize()) {
+        Text("ХРОНОЛОГИЯ ДЕЙСТВИЙ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        CardBox(Modifier.weight(1f).fillMaxWidth()) {
+            Text(log.ifBlank { "Записей пока нет. Здесь появятся посещённые URL, наблюдения, приватные заметки, команды и расход API." },
+                fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanel(
+    state: UiState, usedBytes: Long, limitBytes: Long, onKey: (String) -> Unit, onVisible: (Boolean) -> Unit,
+    onModel: (String) -> Unit, onCheckApi: () -> Unit, onDeleteKey: () -> Unit, onRefresh: () -> Unit,
+    onOpenLinuxTools: () -> Unit, onExtraAction: (String, String) -> Unit, installed: Set<String>,
+    linuxInstalled: Boolean, readiness: String, onRestartSetup: () -> Unit
 ) {
     val context = LocalContext.current
     val keyStore = remember { ApiKeyStore(context) }
-    val linux = remember { LinuxEnvironment(context) }
-    val readiness = linux.readinessReport()
-    val canStart = readiness.contains("Можно запускать")
-    val scope = rememberCoroutineScope()
-    var token by remember { mutableStateOf("") }
-    var message by remember {
-        mutableStateOf(
-            if (keyStore.hasKey()) "API-ключ сохранён в Android Keystore. Можно проверить его повторно или заменить."
-            else "Выберите Gemini 3.5 Flash и введите API-ключ Google AI Studio."
-        )
-    }
-    var isChecking by remember { mutableStateOf(false) }
-    var apiConnected by remember { mutableStateOf(keyStore.hasKey()) }
-
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("EMPTY WORLD", style = MaterialTheme.typography.headlineLarge)
-        Spacer(Modifier.height(8.dp))
-        Text("Версия 0.45 · один ИИ · Gemini · Debian Linux")
-        Spacer(Modifier.height(24.dp))
-        Text("Провайдер ИИ", style = MaterialTheme.typography.labelLarge)
-        Text("Google Gemini · gemini-3.5-flash", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = token,
-            onValueChange = { token = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(if (apiConnected) "Новый API-ключ (для замены)" else "API-ключ Google AI Studio") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-        )
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = {
-                scope.launch {
-                    isChecking = true
-                    message = "Проверяем ключ через запрос к Gemini…"
-                    try {
-                        val result = GeminiApi.validate(token.trim())
-                        keyStore.save(token.trim())
-                        context.getSharedPreferences("empty_world_model_info", android.content.Context.MODE_PRIVATE).edit()
-                            .putString("id", result.id).putString("display_name", result.displayName)
-                            .putLong("input_limit", result.inputTokenLimit).putLong("output_limit", result.outputTokenLimit)
-                            .putString("version", result.version).apply()
-                        token = ""
-                        apiConnected = true
-                        message = "Подключено: " + result.displayName + " (" + result.id + "). Контекст: " + result.inputTokenLimit + ", максимум ответа: " + result.outputTokenLimit + " токенов. Ключ сохранён на устройстве."
-                    } catch (error: Exception) {
-                        message = error.message ?: "Не удалось подключиться. Проверьте интернет и API-ключ."
-                    } finally {
-                        isChecking = false
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Настройки", style = MaterialTheme.typography.headlineSmall)
+        Text("ПРОВАЙДЕР ИИ · GOOGLE AI STUDIO", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        CardBox {
+            Text("Провайдер")
+            Text("Google Gemini", color = EwText)
+            Text("Модель API", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            OutlinedTextField(state.selectedModel, onModel, Modifier.fillMaxWidth(), singleLine = true, label = { Text("ID модели") })
+            OutlinedTextField(
+                state.apiKey, onKey, Modifier.fillMaxWidth(),
+                label = { Text("API-ключ Google AI Studio") }, singleLine = true,
+                visualTransformation = if (state.apiVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = { TextButton(onClick = { onVisible(!state.apiVisible) }) { Text(if (state.apiVisible) "Скрыть" else "Показать") } }
+            )
+            Button(onClick = onCheckApi, enabled = state.apiKey.isNotBlank() && !state.apiBusy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (state.apiBusy) "Проверка…" else "Проверить API и сохранить")
+            }
+            if (keyStore.hasKey()) OutlinedButton(onClick = onDeleteKey, modifier = Modifier.fillMaxWidth()) { Text("Удалить сохранённый ключ") }
+            Text(state.apiMessage, color = EwMuted, style = MaterialTheme.typography.bodySmall)
+            Text("Ключ хранится зашифрованным ключом Android Keystore. Он используется транспортным слоем для API-запроса и не включается в текстовый контекст модели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        }
+        Text("LINUX · ДОПОЛНИТЕЛЬНЫЕ МАТЕРИАЛЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        CardBox {
+            Text(if (linuxInstalled) "Debian arm64 установлен" else "Linux не установлен", color = if (linuxInstalled) EwOk else EwError)
+            Text("Установка, обновление и безопасное удаление пакетов из Debian APT.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onOpenLinuxTools, modifier = Modifier.fillMaxWidth()) { Text("Каталог и управление Linux") }
+            extraCatalog.forEach { item ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title)
+                        Text(if (item.id in installed) "Установлено" else "Не установлено", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                     }
+                    if (item.id in installed) TextButton(onClick = { onExtraAction("remove", item.id) }, enabled = !state.extraBusy) { Text("Удалить") }
+                    else TextButton(onClick = { onExtraAction("install", item.id) }, enabled = linuxInstalled && !state.extraBusy) { Text("Установить") }
                 }
-            },
-            enabled = token.isNotBlank() && !isChecking,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (isChecking) "Проверка…" else "Проверить API и сохранить")
+            }
+            TextButton(onClick = { onExtraAction("update", "") }, enabled = linuxInstalled && !state.extraBusy) { Text("Обновить Linux") }
+            if (state.extraMessage.isNotBlank()) Text(state.extraMessage, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = EwMuted)
         }
-        if (apiConnected) {
-            Spacer(Modifier.height(6.dp))
-            OutlinedButton(
-                onClick = {
-                    keyStore.clear()
-                    apiConnected = false
-                    message = "Сохранённый API-ключ удалён с устройства."
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Удалить сохранённый API-ключ") }
+        Text("ХРАНИЛИЩЕ EMPTY WORLD", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        CardBox {
+            Text("${formatGiB(usedBytes)} ГБ из ${formatGiB(limitBytes)} ГБ", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
+            LinearProgressIndicator({ (usedBytes.toFloat() / limitBytes.coerceAtLeast(1L)).coerceIn(0f, 1f) }, Modifier.fillMaxWidth(), color = EwAmber)
+            Text("Это квота файлов эксперимента, а не дополнительная память телефона.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+            Text("Свободно в разделе приложения: ${formatGiB(context.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
         }
-        Spacer(Modifier.height(8.dp))
-        Text(message, style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(20.dp))
-        if (!canStart) {
-            Text("Перед запуском установите базовую Linux-среду и подключите интернет.\n$readiness",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        Text("ДИАГНОСТИКА СРЕДЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        CardBox {
+            Text(readiness, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = onRefresh) { Text("Обновить диагностику") }
+            Text("Linux userspace работает поверх ядра Android; отдельного ядра виртуальной машины нет.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
-        Button(onClick = onStartExperiment, enabled = apiConnected && canStart, modifier = Modifier.fillMaxWidth()) {
-            Text("Начать эксперимент")
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.fillMaxWidth()) {
-            Text("Открыть браузер вручную")
-        }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onOpenLinux, modifier = Modifier.fillMaxWidth()) {
-            Text("Открыть локальный Linux (Debian)")
-        }
-        OutlinedButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) { Text("Профиль · Linux-инструменты") }
-        OutlinedButton(onClick = onOpenMax, modifier = Modifier.fillMaxWidth()) { Text("MAX · симулятор") }
-        OutlinedButton(onClick = onOpenMessenger, modifier = Modifier.fillMaxWidth()) { Text("Мессенджер") }
-        Spacer(Modifier.height(18.dp))
-        Text("Хранилище EMPTY WORLD")
-        Text(
-            "${formatGiB(usedBytes)} ГБ из ${formatGiB(limitBytes)} ГБ",
-            style = MaterialTheme.typography.titleMedium
-        )
-        Text(
-            "Лимит относится к файлам эксперимента, а не ко всему хранилищу телефона.",
-            style = MaterialTheme.typography.bodySmall
-        )
+        OutlinedButton(onClick = onRestartSetup, modifier = Modifier.fillMaxWidth()) { Text("Повторить первичную настройку") }
     }
 }
 
 @Composable
-private fun BrowserScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val preferences = remember {
-        context.getSharedPreferences("empty_world_experiment", android.content.Context.MODE_PRIVATE)
-    }
-    var address by remember { mutableStateOf("https://www.reddit.com") }
-    var currentUrl by remember { mutableStateOf("https://www.reddit.com") }
-    var note by remember { mutableStateOf("") }
-    var savedNote by remember { mutableStateOf(preferences.getString("note:https://www.reddit.com", "") ?: "") }
-    var pageTitle by remember { mutableStateOf("Настоящий браузер") }
-
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) {
-                    currentUrl = url
-                    address = url
-                    pageTitle = view.title ?: url
-                    savedNote = preferences.getString("note:$url", "") ?: ""
-                }
-            }
-            loadUrl("https://www.reddit.com")
-        }
-    }
-
-    Column(Modifier.fillMaxSize().padding(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onBack) { Text("Назад") }
-            Text("Браузер EMPTY WORLD", style = MaterialTheme.typography.titleMedium)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text("Адрес сайта") }
-            )
-            Button(onClick = {
-                val target = if (address.startsWith("http://") || address.startsWith("https://")) {
-                    address
-                } else {
-                    "https://$address"
-                }
-                webView.loadUrl(target)
-            }) { Text("Перейти") }
-        }
-        Text(pageTitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier.weight(1f).fillMaxWidth()
-        )
-        if (savedNote.isNotBlank()) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(Color(0xFFFFE8E8))
-                    .padding(10.dp)
-            ) {
-                Text("ПРИВАТНАЯ ЗАМЕТКА EMPTY WORLD", color = Color(0xFFB00020))
-                Text(savedNote, color = Color(0xFF8B0015))
-                Text("Видна только внутри эксперимента · на сайт не отправлена",
-                    color = Color(0xFF8B0015), style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Личная заметка ИИ / эксперимента") },
-            placeholder = { Text("Например: Кто-то это читает?") },
-            minLines = 2
-        )
-        Button(
-            onClick = {
-                if (note.isNotBlank()) {
-                    preferences.edit().putString("note:$currentUrl", note.trim()).apply()
-                    savedNote = note.trim()
-                    note = ""
-                }
-            },
-            enabled = note.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Сохранить приватную заметку") }
+private fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = EwCard),
+        border = androidx.compose.foundation.BorderStroke(1.dp, EwBorder)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
     }
 }
 
-private fun formatGiB(bytes: Long): String =
-    String.format("%.2f", bytes.toDouble() / (1024.0 * 1024.0 * 1024.0))
+private fun formatGiB(bytes: Long): String = String.format(java.util.Locale.US, "%.2f", bytes.toDouble() / (1024.0 * 1024.0 * 1024.0))
