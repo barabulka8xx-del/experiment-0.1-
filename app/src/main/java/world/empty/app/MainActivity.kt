@@ -198,6 +198,7 @@ class MainActivity : ComponentActivity() {
                         ExperimentScreen(experimentId = activeExperimentId, onBack = { store.change { it.copy(agentConsole = false) } })
                     } else {
                         MainShell(
+                            experimentId = activeExperimentId,
                             state = state,
                             usedBytes = budget.usedBytes(),
                             limitBytes = budget.limitBytes(),
@@ -422,7 +423,7 @@ private fun ProfileChoice(title: String, size: String, subtitle: String, selecte
 
 @Composable
 private fun MainShell(
-    state: UiState, usedBytes: Long, limitBytes: Long, onTab: (MainTab) -> Unit, onView: (ExperimentView) -> Unit,
+    experimentId: String, state: UiState, usedBytes: Long, limitBytes: Long, onTab: (MainTab) -> Unit, onView: (ExperimentView) -> Unit,
     onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, onMaxSend: () -> Unit,
     onKey: (String) -> Unit, onVisible: (Boolean) -> Unit, onModel: (String) -> Unit, onCheckApi: () -> Unit,
     onDeleteKey: () -> Unit, apiConnected: Boolean, onRefreshReadiness: () -> Unit,
@@ -442,7 +443,7 @@ private fun MainShell(
         Box(Modifier.weight(1f)) {
             if (state.tab == MainTab.EXPERIMENT) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    TelemetryPanel()
+                    TelemetryPanel(experimentId)
                     Spacer(Modifier.height(12.dp))
                     ScrollableTabRow(selectedTabIndex = state.experimentView.ordinal, containerColor = EwBg, contentColor = EwAmber, edgePadding = 0.dp) {
                         listOf("Экран ПК ИИ", "Чат", "MAX", "Журнал").forEachIndexed { i, title ->
@@ -451,10 +452,10 @@ private fun MainShell(
                     }
                     Spacer(Modifier.height(10.dp))
                     when (state.experimentView) {
-                        ExperimentView.PC -> PcObserver()
+                        ExperimentView.PC -> PcObserver(experimentId)
                         ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend, apiConnected)
                         ExperimentView.MAX -> MaxPanel(state, onDraft, onMaxSend)
-                        ExperimentView.JOURNAL -> JournalPanel()
+                        ExperimentView.JOURNAL -> JournalPanel(experimentId)
                     }
                 }
             } else {
@@ -466,7 +467,7 @@ private fun MainShell(
         }
         NavigationBar(containerColor = EwCard, contentColor = EwText) {
             NavigationBarItem(selected = state.tab == MainTab.EXPERIMENT, onClick = { onTab(MainTab.EXPERIMENT) },
-                icon = { Text("◉") }, label = { Text("Эксперимент") })
+                icon = { Text("◉") }, label = { Text("Эксперименты") })
             NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
                 icon = { Text("⚙") }, label = { Text("Настройки") })
         }
@@ -474,10 +475,10 @@ private fun MainShell(
 }
 
 @Composable
-private fun TelemetryPanel() {
+private fun TelemetryPanel(experimentId: String) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
-    val keyStore = remember { ApiKeyStore(context) }
+    val prefs = remember { context.getSharedPreferences("empty_world_experiment_$experimentId", 0) }
+    val keyStore = remember(experimentId) { ApiKeyStore(context, experimentId) }
     val meter = remember { ResourceMeter(context) }
     var snapshot by remember { mutableStateOf(meter.snapshot()) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); snapshot = meter.snapshot() } }
@@ -504,14 +505,14 @@ private fun TelemetryPanel() {
 }
 
 @Composable
-private fun PcObserver() {
+private fun PcObserver(experimentId: String) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
     var url by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
     var pageTitle by remember { mutableStateOf("Публичная страница") }
     var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
     val commands = prefs.getString("log", "").orEmpty().lineSequence()
-        .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/stop") || it.contains("/help") }
+        .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/help") }
         .toList().takeLast(4)
     LaunchedEffect(url) { note = prefs.getString("note:$url", "") ?: "" }
     val webView = remember {
@@ -593,7 +594,7 @@ private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSend: () -> Un
 }
 
 @Composable
-private fun JournalPanel() {
+private fun JournalPanel(experimentId: String) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
     var log by remember { mutableStateOf(prefs.getString("log", "") ?: "") }
