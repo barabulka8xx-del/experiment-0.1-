@@ -1,8 +1,8 @@
-# EMPTY WORLD — Android prototype 0.45
+# EMPTY WORLD — Android prototype 0.48
 
 EMPTY WORLD is an Android experiment with one autonomous AI researcher living in a simulated laptop in a basement powered by solar panels. Gemini is the reasoning engine, not the agent's identity.
 
-## Current release: 0.45
+## Current release: 0.48
 
 - [x] Android app version 0.45 (versionCode 5).
 - [x] Gemini 3.5 Flash model ID: `gemini-3.5-flash`.
@@ -114,3 +114,13 @@ Version 0.47 retains V1 scope: one AI agent. Multi-agent/V2 functionality is not
 
 - The agent may issue `/stop` to end its current research cycle and clear automatic continuation. This is not a permanent shutdown or an irreversible sleep state; the user can start a new cycle later.
 - The observer displays `/stop` alongside the other agent commands when it appears in the activity log.
+
+
+## Release 0.48 — multiple isolated experiments and in-computer MAX
+
+- Added an experiment registry and a two-item root navigation: Experiments / Settings.
+- Creating each experiment requests its own Google AI Studio API token and Gemini model ID, validates access, and stores the key in an experiment-specific Android Keystore alias and encrypted preferences.
+- Each experiment receives a separate app-private Linux Debian rootfs directory, preferences, model configuration, research log, browser state, and messenger state.
+- MAX is intended as an installed fictional messenger inside the virtual PC, not a separate agent or standalone simulator. Incoming human-authored messages must be passed to the same agent model that operates the PC; no second AI identity is created.
+- V1 remains a single AI per experiment. Experiments are separate isolated instances, not multiple agents collaborating in one world.
+- Compilation and physical-device validation are tracked separately; no claim of on-device testing is made.
