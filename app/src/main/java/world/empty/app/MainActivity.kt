@@ -1,16 +1,25 @@
 package world.empty.app
 
 import android.os.Bundle
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,8 +29,17 @@ class MainActivity : ComponentActivity() {
         val budget = StorageBudget(root)
         setContent {
             MaterialTheme {
+                var browserOpen by remember { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize()) {
-                    SetupScreen(budget.usedBytes(), budget.limitBytes())
+                    if (browserOpen) {
+                        BrowserScreen(onBack = { browserOpen = false })
+                    } else {
+                        SetupScreen(
+                            usedBytes = budget.usedBytes(),
+                            limitBytes = budget.limitBytes(),
+                            onOpenBrowser = { browserOpen = true }
+                        )
+                    }
                 }
             }
         }
@@ -29,18 +47,22 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SetupScreen(usedBytes: Long, limitBytes: Long) {
+private fun SetupScreen(
+    usedBytes: Long,
+    limitBytes: Long,
+    onOpenBrowser: () -> Unit
+) {
     var token by remember { mutableStateOf("") }
     var message by remember {
         mutableStateOf("Введите API-токен. Подключение провайдера будет добавлено следующим этапом.")
     }
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
-        Text("Локальный эксперимент на этом телефоне")
+        Text("Версия 1 · один ИИ · локальная среда")
         Spacer(Modifier.height(28.dp))
         OutlinedTextField(
             value = token,
@@ -59,8 +81,12 @@ private fun SetupScreen(usedBytes: Long, limitBytes: Long) {
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Проверить и войти") }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
         Text(message, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(20.dp))
+        OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.fillMaxWidth()) {
+            Text("Открыть браузер")
+        }
         Spacer(Modifier.height(28.dp))
         Text("Хранилище EMPTY WORLD")
         Text(
@@ -71,6 +97,99 @@ private fun SetupScreen(usedBytes: Long, limitBytes: Long) {
             "Лимит относится к файлам эксперимента, а не ко всему хранилищу телефона.",
             style = MaterialTheme.typography.bodySmall
         )
+    }
+}
+
+@Composable
+private fun BrowserScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val preferences = remember {
+        context.getSharedPreferences("empty_world_browser_notes", android.content.Context.MODE_PRIVATE)
+    }
+    var address by remember { mutableStateOf("https://www.reddit.com") }
+    var currentUrl by remember { mutableStateOf("https://www.reddit.com") }
+    var note by remember { mutableStateOf("") }
+    var savedNote by remember { mutableStateOf(preferences.getString("note:https://www.reddit.com", "") ?: "") }
+    var pageTitle by remember { mutableStateOf("Настоящий браузер") }
+
+    val webView = remember {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    currentUrl = url
+                    address = url
+                    pageTitle = view.title ?: url
+                    savedNote = preferences.getString("note:$url", "") ?: ""
+                }
+            }
+            loadUrl("https://www.reddit.com")
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onBack) { Text("Назад") }
+            Text("Браузер EMPTY WORLD", style = MaterialTheme.typography.titleMedium)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Адрес сайта") }
+            )
+            Button(onClick = {
+                val target = if (address.startsWith("http://") || address.startsWith("https://")) {
+                    address
+                } else {
+                    "https://$address"
+                }
+                webView.loadUrl(target)
+            }) { Text("Перейти") }
+        }
+        Text(pageTitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        )
+        if (savedNote.isNotBlank()) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xFFFFE8E8))
+                    .padding(10.dp)
+            ) {
+                Text("ПРИВАТНАЯ ЗАМЕТКА EMPTY WORLD", color = Color(0xFFB00020))
+                Text(savedNote, color = Color(0xFF8B0015))
+                Text("Видна только внутри эксперимента · на сайт не отправлена",
+                    color = Color(0xFF8B0015), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Личная заметка ИИ / эксперимента") },
+            placeholder = { Text("Например: Кто-то это читает?") },
+            minLines = 2
+        )
+        Button(
+            onClick = {
+                if (note.isNotBlank()) {
+                    preferences.edit().putString("note:$currentUrl", note.trim()).apply()
+                    savedNote = note.trim()
+                    note = ""
+                }
+            },
+            enabled = note.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Сохранить приватную заметку") }
     }
 }
 
