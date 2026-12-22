@@ -159,7 +159,7 @@ fun ExperimentScreen(onBack: () -> Unit) {
                         }
                         val resourceStatus = "$charge; today's steps ${resource.stepsToday}; today's tokens ${resource.dailyInputTokens + resource.dailyOutputTokens}; last-minute requests ${resource.requestsLastMinute}; local safety cap 8 requests/minute; provider RPM/TPM/RPD quotas are not exposed by this endpoint and are unknown."
                         meter.markRequest()
-                        val decision = ExperimentAgent.decide(apiKey, currentUrl, pageText, log, resourceStatus)
+                        val decision = ExperimentAgent.decide(apiKey, currentUrl, pageText, log, resourceStatus, modelId)
                         meter.record(decision.inputTokens, decision.outputTokens)
                         meter.recordStep()
                         resource = meter.snapshot()
@@ -220,7 +220,7 @@ fun ExperimentScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("ЭКСПЕРИМЕНТ · V0.45", style = MaterialTheme.typography.titleMedium)
+            Text("ЭКСПЕРИМЕНТ · V0.47", style = MaterialTheme.typography.titleMedium)
         }
         Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
