@@ -190,7 +190,6 @@ class MainActivity : ComponentActivity() {
                             },
                             onDeleteKey = { keyStore.clear(); store.change { it.copy(apiMessage = "API-ключ удалён из защищённого хранилища.") } },
                             onRefreshReadiness = { store.change { it.copy(readiness = linux.readinessReport()) } },
-                            onOpenLinuxTools = { store.change { it.copy(tab = MainTab.SETTINGS) } },
                             onExtraAction = { action, pkg ->
                                 scope.launch {
                                     store.change { it.copy(extraBusy = true, extraMessage = "${action}: $pkg") }
@@ -347,7 +346,7 @@ private fun MainShell(
     state: UiState, usedBytes: Long, limitBytes: Long, onTab: (MainTab) -> Unit, onView: (ExperimentView) -> Unit,
     onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, onMaxSend: () -> Unit,
     onKey: (String) -> Unit, onVisible: (Boolean) -> Unit, onModel: (String) -> Unit, onCheckApi: () -> Unit,
-    onDeleteKey: () -> Unit, onRefreshReadiness: () -> Unit, onOpenLinuxTools: () -> Unit,
+    onDeleteKey: () -> Unit, onRefreshReadiness: () -> Unit,
     onExtraAction: (String, String) -> Unit, installedPackages: Set<String>, linuxInstalled: Boolean,
     readiness: String, onLaunchAgent: () -> Unit, onRestartSetup: () -> Unit
 ) {
@@ -382,7 +381,7 @@ private fun MainShell(
             } else {
                 SettingsPanel(
                     state, usedBytes, limitBytes, onKey, onVisible, onModel, onCheckApi, onDeleteKey,
-                    onRefreshReadiness, onOpenLinuxTools, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
+                    onRefreshReadiness, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
                 )
             }
         }
@@ -554,7 +553,6 @@ private fun SettingsPanel(
         CardBox {
             Text(if (linuxInstalled) "Debian arm64 установлен" else "Linux не установлен", color = if (linuxInstalled) EwOk else EwError)
             Text("Установка, обновление и безопасное удаление пакетов из Debian APT.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onOpenLinuxTools, modifier = Modifier.fillMaxWidth()) { Text("Каталог и управление Linux") }
             extraCatalog.forEach { item ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
