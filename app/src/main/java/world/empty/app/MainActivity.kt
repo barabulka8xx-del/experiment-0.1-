@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -52,10 +53,19 @@ private fun SetupScreen(
     limitBytes: Long,
     onOpenBrowser: () -> Unit
 ) {
+    val context = LocalContext.current
+    val keyStore = remember { ApiKeyStore(context) }
+    val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf("") }
     var message by remember {
-        mutableStateOf("Введите API-токен. Подключение провайдера будет добавлено следующим этапом.")
+        mutableStateOf(
+            if (keyStore.hasKey()) "API-ключ сохранён в Android Keystore. Можно проверить его повторно или заменить."
+            else "Выберите Gemini Flash-Lite и введите свой API-ключ Google AI Studio."
+        )
     }
+    var isChecking by remember { mutableStateOf(false) }
+    var apiConnected by remember { mutableStateOf(keyStore.hasKey()) }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center
@@ -63,12 +73,15 @@ private fun SetupScreen(
         Text("EMPTY WORLD", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
         Text("Версия 1 · один ИИ · локальная среда")
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
+        Text("Провайдер ИИ", style = MaterialTheme.typography.labelLarge)
+        Text("Google Gemini · gemini-2.5-flash-lite", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = token,
             onValueChange = { token = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("API-токен") },
+            label = { Text(if (apiConnected) "Новый API-ключ (для замены)" else "API-ключ Google AI Studio") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -76,11 +89,38 @@ private fun SetupScreen(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = {
-                message = if (token.isBlank()) "Сначала введите токен."
-                else "Проверка API ещё не подключена. Токен не отправлялся и не сохранялся."
+                scope.launch {
+                    isChecking = true
+                    message = "Проверяем ключ через запрос к Gemini…"
+                    try {
+                        val result = GeminiApi.validate(token.trim())
+                        keyStore.save(token.trim())
+                        token = ""
+                        apiConnected = true
+                        message = "$result Ключ зашифрован и сохранён на устройстве."
+                    } catch (error: Exception) {
+                        message = error.message ?: "Не удалось подключиться. Проверьте интернет и API-ключ."
+                    } finally {
+                        isChecking = false
+                    }
+                }
             },
+            enabled = token.isNotBlank() && !isChecking,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Проверить и войти") }
+        ) {
+            Text(if (isChecking) "Проверка…" else "Проверить API и сохранить")
+        }
+        if (apiConnected) {
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = {
+                    keyStore.clear()
+                    apiConnected = false
+                    message = "Сохранённый API-ключ удалён с устройства."
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Удалить сохранённый API-ключ") }
+        }
         Spacer(Modifier.height(8.dp))
         Text(message, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(20.dp))
