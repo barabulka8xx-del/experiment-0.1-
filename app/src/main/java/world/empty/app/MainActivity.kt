@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onMaxSend = {
-                                val next = state.maxMessages + "Человек · ${state.draft.trim()}"
+                                val next = state.maxMessages + "${state.sender} · ${state.draft.trim()}"
                                 prefs.edit().putString("max_messages", org.json.JSONArray(next).toString()).apply()
                                 store.change { it.copy(maxMessages = next, draft = "") }
                             },
@@ -454,7 +454,7 @@ private fun MainShell(
                     when (state.experimentView) {
                         ExperimentView.PC -> PcObserver(experimentId)
                         ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend, apiConnected)
-                        ExperimentView.MAX -> MaxPanel(state, onDraft, onMaxSend)
+                        ExperimentView.MAX -> MaxPanel(state, onDraft, onSender, onMaxSend)
                         ExperimentView.JOURNAL -> JournalPanel(experimentId)
                     }
                 }
@@ -507,7 +507,7 @@ private fun TelemetryPanel(experimentId: String) {
 @Composable
 private fun PcObserver(experimentId: String) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
+    val prefs = remember { context.getSharedPreferences("empty_world_experiment_$experimentId", 0) }
     var url by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
     var pageTitle by remember { mutableStateOf("Публичная страница") }
     var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
@@ -578,17 +578,22 @@ private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Stri
 }
 
 @Composable
-private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSend: () -> Unit) {
+private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Text("MAX · СИМУЛЯЦИЯ", color = EwAmber, style = MaterialTheme.typography.labelLarge)
-        Text("Все аккаунты, публикации и сообщения вымышлены и существуют только внутри приложения.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+        Text("Приложение MAX установлено на компьютере ИИ. Сообщения видит та же модель, которая управляет компьютером.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+        Text("Все аккаунты и сообщения вымышлены. Локальная симуляция.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
+            FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(state.maxMessages) { line -> CardBox { Text(line) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Тестовое сообщение") }, singleLine = true)
+            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Сообщение в MAX") }, singleLine = true)
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onSend, enabled = state.draft.isNotBlank()) { Text("Опубликовать") }
+            Button(onClick = onSend, enabled = state.draft.isNotBlank()) { Text("Отправить") }
         }
     }
 }
