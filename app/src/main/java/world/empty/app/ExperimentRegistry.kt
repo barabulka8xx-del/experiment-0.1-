@@ -13,7 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Experiment
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -123,7 +123,7 @@ fun ExperimentHome(
                         border = BorderStroke(1.dp, palette.border)
                     ) {
                         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Outlined.Experiment, null, tint = palette.gold, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Outlined.Science, null, tint = palette.gold, modifier = Modifier.size(30.dp))
                             Text("Пока нет экспериментов", color = palette.text, style = MaterialTheme.typography.titleMedium)
                             Text("Создай первый: укажи API-ключ и выбери модель из тех, которые реально доступны твоему проекту Google AI Studio.", color = palette.muted)
                         }
@@ -144,7 +144,7 @@ fun ExperimentHome(
                             ) {
                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Surface(color = palette.elevated, shape = RoundedCornerShape(12.dp)) {
-                                        Icon(Icons.Outlined.Experiment, null, tint = palette.gold, modifier = Modifier.padding(12.dp).size(23.dp))
+                                        Icon(Icons.Outlined.Science, null, tint = palette.gold, modifier = Modifier.padding(12.dp).size(23.dp))
                                     }
                                     Spacer(Modifier.width(13.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -176,7 +176,7 @@ fun ExperimentHome(
         NavigationBar(containerColor = palette.surface, contentColor = palette.text, tonalElevation = 8.dp) {
             NavigationBarItem(
                 selected = activeTab, onClick = onExperiments,
-                icon = { Icon(Icons.Outlined.Experiment, contentDescription = null) },
+                icon = { Icon(Icons.Outlined.Science, contentDescription = null) },
                 label = { Text("Эксперименты") },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.gold, selectedTextColor = palette.gold,
                     indicatorColor = palette.elevated, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
