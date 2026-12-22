@@ -434,7 +434,7 @@ private fun PcObserver() {
     var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
     val commands = prefs.getString("log", "").orEmpty().lineSequence()
         .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/help") }
-        .takeLast(4).toList()
+        .toList().takeLast(4)
     LaunchedEffect(url) { note = prefs.getString("note:$url", "") ?: "" }
     val webView = remember {
         WebView(context).apply {
