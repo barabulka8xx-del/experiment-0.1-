@@ -21,6 +21,7 @@ class ResourceMeter(context: Context) {
     private fun today() = LocalDate.now(ZoneId.systemDefault()).toString()
 
     fun snapshot(): ResourceSnapshot {
+        if (prefs.getLong("budget_tokens", 0L) == 20_000L) prefs.edit().putLong("budget_tokens", DEFAULT_BUDGET).apply()
         rollDay()
         val now = System.currentTimeMillis()
         val times = requestTimes().filter { now - it < 60_000L }
