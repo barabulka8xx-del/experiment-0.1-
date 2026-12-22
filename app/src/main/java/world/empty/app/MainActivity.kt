@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
                             busy = homeBusy,
                             message = homeMessage,
                             onSettings = { homeSettings = true },
+                            onExperiments = { homeSettings = false },
                             onSelect = { item ->
                                 activeExperimentId = item.id
                                 homeSettings = false
@@ -201,7 +202,15 @@ class MainActivity : ComponentActivity() {
                             usedBytes = budget.usedBytes(),
                             limitBytes = budget.limitBytes(),
                             onTab = { tab -> if (tab == MainTab.EXPERIMENT) { activeExperimentId = ""; experiments = registry.all(); homeSettings = false } else store.change { it.copy(tab = tab) } },
-                            onView = { view -> store.change { it.copy(experimentView = view) } },
+                            onView = { view ->
+                                if (view == ExperimentView.MAX) {
+                                    val savedMax = try {
+                                        val arr = org.json.JSONArray(prefs.getString("max_messages", "[]"))
+                                        (0 until arr.length()).map { arr.optString(it) }
+                                    } catch (_: Exception) { emptyList() }
+                                    store.change { it.copy(experimentView = view, maxMessages = savedMax) }
+                                } else store.change { it.copy(experimentView = view) }
+                            },
                             onDraft = { v -> store.change { it.copy(draft = v) } },
                             onSender = { v -> store.change { it.copy(sender = v) } },
                             onSend = {
