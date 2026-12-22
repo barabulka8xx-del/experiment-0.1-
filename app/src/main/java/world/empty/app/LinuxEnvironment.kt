@@ -25,7 +25,7 @@ class LinuxEnvironment(private val context: Context) {
         check(quota.canAllocate(220L * 1024 * 1024)) { "Недостаточно места в квоте EMPTY WORLD 35 ГБ." }
         root.parentFile?.mkdirs()
         val archive = File(root.parentFile, "debian-rootfs.tar.gz")
-        val url = URL("https://github.com/debuerreotype/docker-debian-artifacts/raw/dist-arm64/stable/oci/blobs/rootfs.tar.gz")
+        val url = URL("https://github.com/debuerreotype/docker-debian-artifacts/raw/dist-arm64v8/stable/oci/blobs/rootfs.tar.gz")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
             readTimeout = 60000
