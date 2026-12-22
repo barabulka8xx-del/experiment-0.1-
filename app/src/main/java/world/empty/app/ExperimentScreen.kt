@@ -77,12 +77,6 @@ fun ExperimentScreen(onBack: () -> Unit) {
                 addLog("КОМАНДА /save · Приватная заметка: $note")
                 status = "ИИ сохранил заметку."
             }
-            command.equals("/stop", true) -> {
-                prefs.edit().putBoolean("auto_resume", false).apply()
-                addLog("КОМАНДА /stop · ИИ остановил исследование.")
-                status = "ИИ остановил исследование."
-                running = false
-            }
             command.startsWith("/sleep", true) -> {
                 val wakeAt = parseWakeTime(command)
                 if (wakeAt == null) {
