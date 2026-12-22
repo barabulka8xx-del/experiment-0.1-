@@ -6,7 +6,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 data class AgentDecision(
     val observation: String, val action: String, val url: String, val note: String,
@@ -50,15 +49,18 @@ ${maxInbox.takeLast(5000)}
 If a human message in MAX needs a reply, choose action "send_max" and put the reply text in "note". This is a local fictional conversation only. MAX is an app on your computer, not a separate AI; you are the same single model that operates the computer.
 Choose one useful next action. Keep observation concise.
 """.trimIndent()
-        val key = URLEncoder.encode(apiKey.trim(), "UTF-8")
-        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$key")
+        val normalizedModelId = modelId.trim().removePrefix("models/")
+        require(normalizedModelId.isNotBlank()) { "Не выбрана модель Gemini." }
+        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/$normalizedModelId:generateContent")
             .openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
             connection.readTimeout = 60000
             connection.doOutput = true
+            connection.setRequestProperty("x-goog-api-key", apiKey.trim())
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("Accept", "application/json")
             val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
                 JSONArray().put(JSONObject().put("text", prompt)))))
                 .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
