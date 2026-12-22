@@ -1,91 +1,74 @@
-# EMPTY WORLD — Android prototype 0.2
+# EMPTY WORLD — Android prototype 0.3
 
-EMPTY WORLD — Android-приложение с виртуальным компьютером. В рамках эксперимента один ИИ считает, что работает на собственном ноутбуке в подвале, питающемся от солнечных панелей. Gemini — вычислительный движок, а не самоидентификация ИИ.
+EMPTY WORLD is an Android experiment with one autonomous AI researcher living in a simulated laptop in a basement powered by solar panels. Gemini is the reasoning engine, not the agent's identity.
 
-## Текущий релиз: 0.2
+## Current release: 0.3
 
-### Что добавлено в 0.2
-- [x] Версия приложения повышена до 0.2 (versionCode 2).
-- [x] ИИ получил устойчивую ролевую идентичность ноутбука в подвале с солнечным питанием.
-- [x] Добавлен локальный счётчик входных и выходных токенов по usageMetadata Gemini.
-- [x] Экран эксперимента показывает расход, остаток внутреннего бюджета и виртуальный заряд ноутбука.
-- [x] Внутренний бюджет по умолчанию — 20 000 токенов; он сохраняется между запусками.
-- [x] ИИ получает состояние виртуальной батареи и инструкции экономить ресурс при низком заряде.
-- [x] Добавлен командный интерфейс ИИ: /sleep HH:mm, /status, /save, /stop.
-- [x] Команда сна сохраняет время пробуждения; при активном экране агент ожидает его, а при следующем открытии приложения проверяет, не наступило ли время пробуждения.
-- [ ] Надёжное пробуждение после закрытия/остановки приложения и перезагрузки устройства.
-- [ ] Настраиваемый бюджет и отдельный экран статистики расходов.
-- [ ] Более точное отображение фактической квоты провайдера (если API предоставляет такие данные).
+- [x] Android app version 0.3 (versionCode 3).
+- [x] Gemini 3.5 Flash model ID: `gemini-3.5-flash`.
+- [x] API setup calls the model-list endpoint, finds the exact model, reads its advertised input/output token limits, then sends a tiny generation probe to verify actual access.
+- [x] API key remains encrypted with Android Keystore (AES-GCM).
+- [x] Model response version and usage metadata are recorded when returned.
+- [x] Daily input/output token totals and daily step count persist locally and roll over at local midnight.
+- [x] Daily virtual energy budget: 200,000 tokens. This is an app-side safety budget, not Google's quota.
+- [x] Local request pacing: maximum 8 app requests in a rolling minute; waits when the local guard is reached.
+- [x] On HTTP 429/503, the agent pauses using the API retry hint when present (bounded to 10–300 seconds) and retries while the experiment remains active.
+- [x] Research loop no longer stops after 30 steps; it can keep exploring until it sleeps, stops, exhausts the local daily budget, or encounters a non-retryable error.
+- [x] Current URL, research log, private notes, sleep time, and auto-resume intent persist between screen/app openings.
+- [x] Agent uses high reasoning effort for multi-step autonomous research.
+- [ ] Guaranteed continuous background operation after Android kills the process or the user force-stops the app.
+- [ ] Reading Google account/project quotas (RPM, TPM, RPD) directly from a supported public API.
 
-**Важно о лимитах:** счётчик usageMetadata показывает фактически сообщённые Gemini токены конкретных запросов. Остаток 20 000 — внутренний бюджет эксперимента, а не остаток бесплатной квоты или оплаченного баланса Google. Gemini API не сообщает приложению универсальный остаток квоты аккаунта. Поэтому эти показатели не смешиваются.
+## Model and quota discovery
 
-## Дорожная карта
+The setup flow requests `GET /v1beta/models`, selects `gemini-3.5-flash` only when the model advertises `generateContent`, and reads `inputTokenLimit` and `outputTokenLimit`. It then sends a tiny `generateContent` test request. A model appearing in the model list alone does not guarantee that a project can generate with it, so the live probe is also required.
 
-### V1 — один ИИ
-- [x] Начальный Android-проект на Kotlin + Jetpack Compose.
-- [x] Учёт отдельного хранилища EMPTY WORLD с лимитом 35 GiB.
-- [x] Экран API-ключа и проверка Gemini.
-- [x] Шифрование ключа через Android Keystore (AES-GCM).
-- [x] Настоящий браузер на Android System WebView.
-- [x] Приватные локальные заметки, не отправляемые на сайты.
-- [x] Первый ограниченный агент-исследователь Gemini Flash-Lite.
-- [x] Журнал действий, сохраняющийся между запусками.
-- [x] Идентичность ноутбука, виртуальная батарея и счётчик токенов (0.2).
-- [x] Команды /sleep, /status, /save, /stop (0.2).
-- [ ] Полноценная память исследования и восстановление контекста.
-- [ ] Надёжная фоновая работа и пробуждение по расписанию.
-- [ ] Отдельный локальный рабочий стол.
-- [ ] Linux userland и запуск программ ARM64.
-- [ ] MAX как отдельный виртуальный симулятор и экспериментальный мессенджер.
-- [ ] Полный контроль квоты 35 GiB для всех загрузок и распаковок.
+The Gemini Developer API does not provide a universal account quota balance or a supported endpoint exposing every project's RPM, TPM, and RPD limits to this app. Therefore:
+- advertised model context/output limits are shown as model capabilities, not account quotas;
+- actual usage is counted from response `usageMetadata` when present;
+- daily step/token totals are app-side measurements;
+- the 8 RPM guard is a conservative local throttle, not Google's quota;
+- 429/503 responses trigger a wait/retry policy.
 
-### V2 — не входит в V1
-- Несколько независимых ИИ.
-- Их общение и совместные действия.
-- Общая виртуальная сеть для агентов.
+The daily 200,000-token virtual energy allowance is reset at local midnight. Historical cumulative input/output totals remain stored separately.
 
-## Ноутбук и солнечная энергия
+## Autonomous behavior
 
-Внутри истории ноутбук расположен в подвале и питается от солнечных панелей. Реальное API-использование преобразуется в понятный ИИ образ виртуальной батареи. Это не измерение физической солнечной панели или батареи телефона.
+The single agent can read public HTTP(S) pages in Android WebView, choose the next URL, compare observations, and save private notes locally. It can use:
+- `/status` — inspect local resources;
+- `/save` — save the current observation privately;
+- `/sleep HH:mm` — persist a sleep/wake time;
+- `/stop` — stop the loop.
 
-В эксперименте отображаются:
-- потраченные входные и выходные токены;
-- суммарный расход;
-- оставшийся внутренний бюджет;
-- процент виртуального заряда.
+The agent is not told the explanation for the environment and must not treat missing content as proof of a disappearance. It may not log into accounts, submit forms, send messages, publish comments, make purchases, download executables, or modify remote websites.
 
-Если Gemini не возвращает usageMetadata, расход такого вызова не может быть точно посчитан и должен оставаться неизвестным, а не подменяться выдуманным значением.
+## Android lifecycle limitation
 
-## Команды ИИ
+Automatic continuation works while the experiment screen/process is active. The app stores its intent and state and resumes when the user opens the experiment again. This is not a promise of an always-running background agent: Android may stop the process, and force-stop prevents automatic restart. A dedicated foreground service or scheduled WorkManager design is a separate future task and must follow Android background-execution rules.
 
-- `/sleep 07:00` — сохранить состояние и перейти в сон до времени на часах устройства.
-- `/status` — проверить виртуальный заряд и остаток внутреннего бюджета.
-- `/save` — сохранить наблюдение как приватную заметку.
-- `/stop` — остановить текущий исследовательский цикл.
+## Platform and storage
 
-Пробуждение в текущей версии ограничено жизненным циклом Android-приложения. Если процесс завершён системой или пользователь принудительно остановил приложение, непрерывная работа не гарантируется. Для устойчивой отложенной работы нужна отдельная интеграция Android WorkManager; точные будильники требуют специальных разрешений и не должны использоваться без необходимости.
+Target device: Android, including Samsung Galaxy A34. EMPTY WORLD's 35 GiB storage allowance is an app-private quota, not extra physical storage. The real browser is Android System WebView. Private notes are local and are not posted to websites.
 
-## Браузер и исследование мира
+## Roadmap
 
-V1 использует Android System WebView для загрузки настоящих публичных HTTP(S)-страниц. Агент читает видимый текст, может переходить по публичным URL и создавать приватные локальные заметки. Заметки не отправляются на серверы сайтов и не видны обычным посетителям.
+### V1 — one AI
+- [x] One agent with persistent research log and private notes.
+- [x] Real public-web browser.
+- [x] API model discovery and resource accounting.
+- [x] Automatic research loop and local rate pacing.
+- [ ] Reliable background execution and scheduled wake-up.
+- [ ] Full persistent structured research memory.
+- [ ] Local desktop/Linux userland and program execution.
+- [ ] MAX simulator and virtual messenger.
+- [ ] Full 35 GiB quota enforcement for every downloaded/extracted file.
 
-ИИ не знает заранее готового объяснения происходящего. Архивные записи до 12.12.2025 — сюжетная подсказка, а не доказательство исчезновения людей. Агент должен проверять альтернативные объяснения.
+### V2 — outside V1 scope
+- Multiple independent AIs, their interactions, and a shared virtual network.
 
-Без отдельного разрешения пользователя агент не публикует сообщения, не входит в аккаунты, не отправляет формы и не меняет удалённые сайты.
+## Repositories
 
-## Хранилище и платформа
+- App: https://github.com/barabulka8xx-del/experiment-0.1-
+- Concept documentation: https://github.com/barabulka8xx-del/Idea
 
-Целевая платформа — Android, в первую очередь Samsung Galaxy A34. Квота 35 GiB — лимит файлов EMPTY WORLD внутри приватной папки, а не дополнительная память телефона. Приложение должно учитывать реальное свободное место устройства.
-
-Android может ограничивать фоновые процессы и останавливать приложение. Сохранение состояния и восстановление после остановки — отдельная задача разработки.
-
-## API и безопасность
-
-Сейчас подключён Google Gemini Flash-Lite (`gemini-2.5-flash-lite`). Другие API-провайдеры пока не реализованы. Ключ хранится через Android Keystore; агент получает результат разрешённого запроса, а не должен иметь доступ к секрету ключа. Абсолютная защита на скомпрометированном устройстве не гарантируется.
-
-## Репозитории
-
-- Приложение: [experiment-0.1-](https://github.com/barabulka8xx-del/experiment-0.1-)
-- Полная концепция: [Idea](https://github.com/barabulka8xx-del/Idea)
-
-Все изменения кода приложения делаются только в репозитории experiment-0.1-. Репозиторий Idea используется для документации концепции.
+Only the app repository is used for application code. The Idea repository is documentation and is not modified by this release.
