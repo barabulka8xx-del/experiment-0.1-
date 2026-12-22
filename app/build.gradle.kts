@@ -10,8 +10,8 @@ android {
         applicationId = "world.empty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.45"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
