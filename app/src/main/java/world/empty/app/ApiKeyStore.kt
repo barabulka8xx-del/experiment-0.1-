@@ -35,7 +35,13 @@ class ApiKeyStore(context: Context, namespace: String = "default") {
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(128, iv))
         String(cipher.doFinal(encrypted), Charsets.UTF_8)
     } catch (_: Exception) { null }
-    fun clear() { prefs.edit().clear().apply() }
+    fun clear() {
+        prefs.edit().clear().apply()
+        try {
+            val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+        } catch (_: Exception) { }
+    }
     private fun getOrCreateSecretKey(): SecretKey {
         val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(alias, null) as? SecretKey)?.let { return it }
