@@ -10,7 +10,7 @@ data class ResourceSnapshot(
     val dailyInputTokens: Long, val dailyOutputTokens: Long, val stepsToday: Int,
     val requestsLastMinute: Int
 ) {
-    val spentTokens get() = inputTokens + outputTokens
+    val spentTokens get() = dailyInputTokens + dailyOutputTokens
     val remainingTokens get() = (budgetTokens - spentTokens).coerceAtLeast(0L)
     val chargePercent get() = if (budgetTokens <= 0L) 0 else
         ((remainingTokens * 100L) / budgetTokens).toInt().coerceIn(0, 100)
