@@ -32,7 +32,9 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var browserOpen by remember { mutableStateOf(false) }\n                var experimentOpen by remember { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize()) {
-                    if (browserOpen) {
+                    if (experimentOpen) {
+                        ExperimentScreen(onBack = { experimentOpen = false })
+                    } else if (browserOpen) {
                         BrowserScreen(onBack = { browserOpen = false })
                     } else {
                         SetupScreen(
@@ -51,7 +53,8 @@ class MainActivity : ComponentActivity() {
 private fun SetupScreen(
     usedBytes: Long,
     limitBytes: Long,
-    onOpenBrowser: () -> Unit
+    onOpenBrowser: () -> Unit,
+    onStartExperiment: () -> Unit
 ) {
     val context = LocalContext.current
     val keyStore = remember { ApiKeyStore(context) }
@@ -124,8 +127,12 @@ private fun SetupScreen(
         Spacer(Modifier.height(8.dp))
         Text(message, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(20.dp))
+        Button(onClick = onStartExperiment, enabled = apiConnected, modifier = Modifier.fillMaxWidth()) {
+            Text("Начать эксперимент")
+        }
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.fillMaxWidth()) {
-            Text("Открыть браузер")
+            Text("Открыть браузер вручную")
         }
         Spacer(Modifier.height(28.dp))
         Text("Хранилище EMPTY WORLD")
