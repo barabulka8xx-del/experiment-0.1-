@@ -23,8 +23,11 @@ fun LinuxScreen(onBack: () -> Unit) {
     var output by remember { mutableStateOf("EMPTY WORLD Linux · Debian arm64\nПроверка локальной Linux-среды…") }
     var busy by remember { mutableStateOf(false) }
     var selectedProfile by remember { mutableStateOf("minimal") }
+    var showExtras by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    if (showExtras) {
+        ProfileScreen(onBack = { showExtras = false })
+    } else Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
             Text("Локальный Linux", style = MaterialTheme.typography.titleLarge)
@@ -65,6 +68,7 @@ fun LinuxScreen(onBack: () -> Unit) {
                             output = "Установка выбранного комплекта…"
                             linux.installPackages(profilePackages)
                             installed = true
+                            showExtras = true
                             output = "Комплект установлен. Дополнительные материалы доступны в разделе Профиль.\n" + linux.readinessReport()
                         } catch (e: Exception) {
                             output = "Ошибка установки: ${e.message}"
