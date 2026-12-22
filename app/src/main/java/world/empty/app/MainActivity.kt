@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var browserOpen by remember { mutableStateOf(false) }
                 var linuxOpen by remember { mutableStateOf(false) }
-                var experimentOpen by remember { mutableStateOf(false) }
+                var experimentOpen by remember { mutableStateOf(false) }\n                var profileOpen by remember { mutableStateOf(false) }\n                var maxOpen by remember { mutableStateOf(false) }\n                var messengerOpen by remember { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize()) {
                     if (linuxOpen) {
                         LinuxScreen(onBack = { linuxOpen = false })
@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                             limitBytes = budget.limitBytes(),
                             onOpenBrowser = { browserOpen = true },
                             onOpenLinux = { linuxOpen = true },
-                            onStartExperiment = { experimentOpen = true }
+                            onStartExperiment = { experimentOpen = true },\n                            onOpenProfile = { profileOpen = true },\n                            onOpenMax = { maxOpen = true },\n                            onOpenMessenger = { messengerOpen = true }
                         )
                     }
                 }
@@ -82,7 +82,7 @@ private fun SetupScreen(
     ) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
-        Text("Версия 0.4 · один ИИ · Gemini 3.5 Flash · Debian Linux")
+        Text("Версия 0.45 · один ИИ · Gemini · Debian Linux")
         Spacer(Modifier.height(24.dp))
         Text("Провайдер ИИ", style = MaterialTheme.typography.labelLarge)
         Text("Google Gemini · gemini-3.5-flash", style = MaterialTheme.typography.titleMedium)
