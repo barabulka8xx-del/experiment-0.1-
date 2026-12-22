@@ -31,9 +31,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var browserOpen by remember { mutableStateOf(false) }
+                var linuxOpen by remember { mutableStateOf(false) }
                 var experimentOpen by remember { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize()) {
-                    if (experimentOpen) {
+                    if (linuxOpen) {
+                        LinuxScreen(onBack = { linuxOpen = false })
+                    } else if (experimentOpen) {
                         ExperimentScreen(onBack = { experimentOpen = false })
                     } else if (browserOpen) {
                         BrowserScreen(onBack = { browserOpen = false })
@@ -42,6 +45,7 @@ class MainActivity : ComponentActivity() {
                             usedBytes = budget.usedBytes(),
                             limitBytes = budget.limitBytes(),
                             onOpenBrowser = { browserOpen = true },
+                            onOpenLinux = { linuxOpen = true },
                             onStartExperiment = { experimentOpen = true }
                         )
                     }
@@ -56,6 +60,7 @@ private fun SetupScreen(
     usedBytes: Long,
     limitBytes: Long,
     onOpenBrowser: () -> Unit,
+    onOpenLinux: () -> Unit,
     onStartExperiment: () -> Unit
 ) {
     val context = LocalContext.current
@@ -77,7 +82,7 @@ private fun SetupScreen(
     ) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
-        Text("Версия 0.3 · один ИИ · Gemini 3.5 Flash")
+        Text("Версия 0.4 · один ИИ · Gemini 3.5 Flash · Debian Linux")
         Spacer(Modifier.height(24.dp))
         Text("Провайдер ИИ", style = MaterialTheme.typography.labelLarge)
         Text("Google Gemini · gemini-3.5-flash", style = MaterialTheme.typography.titleMedium)
@@ -140,7 +145,11 @@ private fun SetupScreen(
         OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.fillMaxWidth()) {
             Text("Открыть браузер вручную")
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = onOpenLinux, modifier = Modifier.fillMaxWidth()) {
+            Text("Открыть локальный Linux (Debian)")
+        }
+        Spacer(Modifier.height(18.dp))
         Text("Хранилище EMPTY WORLD")
         Text(
             "${formatGiB(usedBytes)} ГБ из ${formatGiB(limitBytes)} ГБ",
