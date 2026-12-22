@@ -93,3 +93,18 @@ Only the app repository is used for application code. The Idea repository is doc
 - [ ] Full structured research memory, real-world battery/solar telemetry, and a graphical Linux desktop are not implemented.
 
 Version 0.45 is a functional prototype increment, not a claim that every item in the full Idea specification is complete or device-tested.
+
+
+## Release 0.47 — Android UI redesign
+
+- Replaced the previous root screen with a dark Jetpack Compose / Material 3 interface using the EMPTY WORLD amber accent palette, system sans typography, and monospace technical values.
+- Added a three-stage first-run flow: Debian base profile selection (250 / 500 / 1000 MB targets), optional APT packages, and readiness check.
+- Added bottom navigation for Experiment and Settings, with internal views for PC observation, local messenger transcript, fictional MAX simulation, and activity journal.
+- Added API model ID selection; API validation and agent requests use the selected Gemini model ID rather than a single fixed model constant.
+- Added settings sections for encrypted API-key storage, Linux package management, 35 GiB experiment quota, and environment diagnostics.
+- UI uses a StateFlow-backed UiState holder and applies status/navigation bar insets to the primary flows.
+- Telemetry labels the solar-powered laptop battery as a virtual world estimate; it is not physical battery or solar-panel telemetry.
+- The PC observation view is read-only. The existing autonomous agent runtime remains a separate implementation and Android lifecycle/background limitations still apply.
+- This release is a UI and integration increment. It does not claim on-device verification of Debian installation, API access, or agent behavior. The GitHub Actions build is the compilation check.
+
+Version 0.47 retains V1 scope: one AI agent. Multi-agent/V2 functionality is not included.
