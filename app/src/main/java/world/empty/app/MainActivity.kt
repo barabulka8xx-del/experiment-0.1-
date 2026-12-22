@@ -434,7 +434,7 @@ private fun MainShell(
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
-                Text(if (state.tab == MainTab.EXPERIMENT) "V0.47 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                Text(if (state.tab == MainTab.EXPERIMENT) "V0.48 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
             if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = EwAmber) }
             Text("●  ${if (linuxInstalled) "LINUX READY" else "LINUX OFF"}", color = if (linuxInstalled) EwOk else EwError, style = MaterialTheme.typography.labelSmall)
