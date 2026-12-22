@@ -65,7 +65,7 @@ private fun SetupScreen(
     var message by remember {
         mutableStateOf(
             if (keyStore.hasKey()) "API-ключ сохранён в Android Keystore. Можно проверить его повторно или заменить."
-            else "Выберите Gemini Flash-Lite и введите свой API-ключ Google AI Studio."
+            else "Выберите Gemini 3.5 Flash и введите API-ключ Google AI Studio."
         )
     }
     var isChecking by remember { mutableStateOf(false) }
@@ -80,7 +80,7 @@ private fun SetupScreen(
         Text("Версия 0.3 · один ИИ · Gemini 3.5 Flash")
         Spacer(Modifier.height(24.dp))
         Text("Провайдер ИИ", style = MaterialTheme.typography.labelLarge)
-        Text("Google Gemini · gemini-2.5-flash-lite", style = MaterialTheme.typography.titleMedium)
+        Text("Google Gemini · gemini-3.5-flash", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = token,
