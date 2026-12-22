@@ -77,7 +77,7 @@ private fun SetupScreen(
     ) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
-        Text("Версия 0.2 · один ИИ · ноутбук в подвале")
+        Text("Версия 0.3 · один ИИ · Gemini 3.5 Flash")
         Spacer(Modifier.height(24.dp))
         Text("Провайдер ИИ", style = MaterialTheme.typography.labelLarge)
         Text("Google Gemini · gemini-2.5-flash-lite", style = MaterialTheme.typography.titleMedium)
