@@ -123,7 +123,7 @@ class LinuxEnvironment(private val context: Context) {
         val status = File(root, "var/lib/dpkg/status")
         if (!status.isFile) return emptySet()
         val text = try { status.readText() } catch (_: Exception) { return emptySet() }
-        return text.split("\\n\\n").mapNotNull { stanza ->
+        return text.split("\n\n").mapNotNull { stanza ->
             val name = Regex("(?m)^Package: (.+)$").find(stanza)?.groupValues?.get(1)
             val state = Regex("(?m)^Status: (.+)$").find(stanza)?.groupValues?.get(1)
             if (name != null && state?.endsWith(" installed") == true) name else null
