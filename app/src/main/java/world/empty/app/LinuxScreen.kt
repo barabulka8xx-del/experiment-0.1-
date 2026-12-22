@@ -1,8 +1,6 @@
 package world.empty.app
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -117,5 +115,6 @@ fun LinuxScreen(onBack: () -> Unit) {
             )
         }
         Text("Команды запускаются внутри Debian rootfs. Это userspace поверх ядра Android, не отдельная виртуальная машина.", style = MaterialTheme.typography.labelSmall)
+    }
     }
 }
