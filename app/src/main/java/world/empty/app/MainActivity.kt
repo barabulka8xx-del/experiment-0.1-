@@ -58,6 +58,7 @@ private data class UiState(
     val experimentView: ExperimentView = ExperimentView.PC,
     val sender: String = "Человек",
     val draft: String = "",
+    val chatBusy: Boolean = false,
     val messages: List<String> = emptyList(),
     val maxMessages: List<String> = listOf("Система · Симуляция MAX. Аккаунты и сообщения вымышлены."),
     val apiKey: String = "",
@@ -161,10 +162,33 @@ class MainActivity : ComponentActivity() {
                             onDraft = { v -> store.change { it.copy(draft = v) } },
                             onSender = { v -> store.change { it.copy(sender = v) } },
                             onSend = {
-                                val line = "${state.sender} · ${state.draft.trim()}"
+                                val sender = state.sender
+                                val line = "$sender · \${state.draft.trim()}"
                                 val next = state.messages + line
                                 prefs.edit().putString("messages", org.json.JSONArray(next).toString()).apply()
-                                store.change { it.copy(messages = next, draft = "") }
+                                store.change { it.copy(messages = next, draft = "", chatBusy = sender == "Человек" && keyStore.hasKey()) }
+                                if (sender == "Человек") {
+                                    val apiKey = keyStore.read()
+                                    if (apiKey.isNullOrBlank()) {
+                                        val updated = next + "Система · Подключите API-ключ в Настройках, чтобы получить ответ ИИ."
+                                        prefs.edit().putString("messages", org.json.JSONArray(updated).toString()).apply()
+                                        store.change { it.copy(messages = updated, chatBusy = false) }
+                                    } else {
+                                        val modelId = modelPrefs.getString("id", state.selectedModel) ?: state.selectedModel
+                                        scope.launch {
+                                            try {
+                                                val answer = GeminiApi.chat(apiKey, modelId, next)
+                                                val updated = next + "ИИ · $answer"
+                                                prefs.edit().putString("messages", org.json.JSONArray(updated).toString()).apply()
+                                                store.change { it.copy(messages = updated, chatBusy = false) }
+                                            } catch (error: Exception) {
+                                                val updated = next + "Система · Ошибка ответа ИИ: \${error.message ?: "неизвестная ошибка"}"
+                                                prefs.edit().putString("messages", org.json.JSONArray(updated).toString()).apply()
+                                                store.change { it.copy(messages = updated, chatBusy = false) }
+                                            }
+                                        }
+                                    }
+                                }
                             },
                             onMaxSend = {
                                 val next = state.maxMessages + "Вы · ${state.draft.trim()}"
@@ -190,6 +214,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onDeleteKey = { keyStore.clear(); store.change { it.copy(apiMessage = "API-ключ удалён из защищённого хранилища.") } },
+                            apiConnected = keyStore.hasKey(),
                             onRefreshReadiness = { store.change { it.copy(readiness = linux.readinessReport()) } },
                             onExtraAction = { action, pkg ->
                                 scope.launch {
@@ -347,7 +372,7 @@ private fun MainShell(
     state: UiState, usedBytes: Long, limitBytes: Long, onTab: (MainTab) -> Unit, onView: (ExperimentView) -> Unit,
     onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, onMaxSend: () -> Unit,
     onKey: (String) -> Unit, onVisible: (Boolean) -> Unit, onModel: (String) -> Unit, onCheckApi: () -> Unit,
-    onDeleteKey: () -> Unit, onRefreshReadiness: () -> Unit,
+    onDeleteKey: () -> Unit, apiConnected: Boolean, onRefreshReadiness: () -> Unit,
     onExtraAction: (String, String) -> Unit, installedPackages: Set<String>, linuxInstalled: Boolean,
     readiness: String, onLaunchAgent: () -> Unit, onRestartSetup: () -> Unit
 ) {
@@ -374,7 +399,7 @@ private fun MainShell(
                     Spacer(Modifier.height(10.dp))
                     when (state.experimentView) {
                         ExperimentView.PC -> PcObserver()
-                        ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend)
+                        ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend, apiConnected)
                         ExperimentView.MAX -> MaxPanel(state, onDraft, onMaxSend)
                         ExperimentView.JOURNAL -> JournalPanel()
                     }
@@ -382,7 +407,7 @@ private fun MainShell(
             } else {
                 SettingsPanel(
                     state, usedBytes, limitBytes, onKey, onVisible, onModel, onCheckApi, onDeleteKey,
-                    onRefreshReadiness, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
+                    apiConnected, onRefreshReadiness, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
                 )
             }
         }
@@ -480,7 +505,7 @@ private fun PcObserver() {
 }
 
 @Composable
-private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit) {
+private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, apiConnected: Boolean) {
     Column(Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
@@ -490,11 +515,11 @@ private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Stri
             items(state.messages) { line -> CardBox { Text(line) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Сообщение") }, singleLine = true)
+            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Сообщение") }, singleLine = true, enabled = !state.chatBusy)
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onSend, enabled = state.draft.isNotBlank()) { Text("Отправить") }
+            Button(onClick = onSend, enabled = state.draft.isNotBlank() && !state.chatBusy) { Text(if (state.chatBusy) "ИИ…" else "Отправить") }
         }
-        Text("Локальный журнал сообщений. Отправка во внешние сети не выполняется.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        Text(if (apiConnected) "Сообщение человека отправляется выбранной моделью Gemini; переписка сохраняется локально." else "Без API чат остаётся локальным журналом; подключите ключ, чтобы ИИ отвечал.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
     }
 }
 
