@@ -99,4 +99,48 @@ object GeminiApi {
             info
         } finally { c.disconnect() }
     }
+
+    suspend fun chat(apiKey: String, modelId: String, history: List<String>): String = withContext(Dispatchers.IO) {
+        require(apiKey.isNotBlank()) { "Сначала сохраните API-ключ." }
+        require(modelId.isNotBlank()) { "Укажите ID модели." }
+        val key = URLEncoder.encode(apiKey.trim(), "UTF-8")
+        val contents = JSONArray()
+        history.takeLast(24).forEach { line ->
+            val split = line.indexOf(" · ")
+            val sender = if (split >= 0) line.substring(0, split) else "Человек"
+            val message = if (split >= 0) line.substring(split + 3) else line
+            if (message.isNotBlank()) {
+                val role = if (sender == "Человек") "user" else "model"
+                contents.put(JSONObject().put("role", role).put("parts",
+                    JSONArray().put(JSONObject().put("text", message))))
+            }
+        }
+        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$key")
+            .openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 60000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            val body = JSONObject().put("contents", contents)
+                .put("generationConfig", JSONObject().put("maxOutputTokens", 1024))
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val reason = try { JSONObject(response).getJSONObject("error").optString("message") }
+                    catch (_: Exception) { "HTTP $code" }
+                throw IllegalStateException("Ошибка Gemini API: $reason")
+            }
+            val parts = JSONObject(response).getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts")
+            (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
+                .filter { it.isNotBlank() }.joinToString("\n")
+                .ifBlank { "Модель вернула пустой ответ." }
+        } finally {
+            connection.disconnect()
+        }
+    }
 }
