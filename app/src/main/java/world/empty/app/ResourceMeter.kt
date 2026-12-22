@@ -8,7 +8,7 @@ import java.time.ZoneId
 data class ResourceSnapshot(
     val inputTokens: Long, val outputTokens: Long, val budgetTokens: Long,
     val dailyInputTokens: Long, val dailyOutputTokens: Long, val stepsToday: Int,
-    val requestsLastMinute: Int
+    val requestsLastMinute: Int, val tokensLastMinute: Long
 ) {
     val spentTokens get() = dailyInputTokens + dailyOutputTokens
     val remainingTokens get() = (budgetTokens - spentTokens).coerceAtLeast(0L)
@@ -25,9 +25,10 @@ class ResourceMeter(context: Context) {
         rollDay()
         val now = System.currentTimeMillis()
         val times = requestTimes().filter { now - it < 60_000L }
+        val recentTokens = tokenEvents().filter { now - it.first < 60_000L }.sumOf { it.second }
         return ResourceSnapshot(prefs.getLong("input_tokens", 0L), prefs.getLong("output_tokens", 0L),
             prefs.getLong("budget_tokens", DEFAULT_BUDGET), prefs.getLong("daily_input", 0L),
-            prefs.getLong("daily_output", 0L), prefs.getInt("daily_steps", 0), times.size)
+            prefs.getLong("daily_output", 0L), prefs.getInt("daily_steps", 0), times.size, recentTokens)
     }
 
     @Synchronized fun record(input: Long, output: Long) {
@@ -37,6 +38,10 @@ class ResourceMeter(context: Context) {
             .putLong("output_tokens", prefs.getLong("output_tokens", 0L) + b)
             .putLong("daily_input", prefs.getLong("daily_input", 0L) + a)
             .putLong("daily_output", prefs.getLong("daily_output", 0L) + b).apply()
+        val events = tokenEvents().filter { System.currentTimeMillis() - it.first < 60_000L } + (System.currentTimeMillis() to (a + b))
+        val eventArray = JSONArray()
+        events.forEach { (time, count) -> eventArray.put(org.json.JSONObject().put("time", time).put("tokens", count)) }
+        prefs.edit().putString("token_events", eventArray.toString()).apply()
     }
     @Synchronized fun recordStep() {
         rollDay()
@@ -58,6 +63,14 @@ class ResourceMeter(context: Context) {
     private fun requestTimes(): List<Long> {
         val arr = try { JSONArray(prefs.getString("request_times", "[]")) } catch (_: Exception) { JSONArray() }
         return (0 until arr.length()).mapNotNull { arr.optLong(it).takeIf { n -> n > 0L } }
+    }
+    private fun tokenEvents(): List<Pair<Long, Long>> {
+        val arr = try { JSONArray(prefs.getString("token_events", "[]")) } catch (_: Exception) { JSONArray() }
+        return (0 until arr.length()).mapNotNull { i ->
+            val item = arr.optJSONObject(i) ?: return@mapNotNull null
+            val time = item.optLong("time", 0L)
+            if (time <= 0L) null else time to item.optLong("tokens", 0L).coerceAtLeast(0L)
+        }
     }
     private fun rollDay() {
         val day = today()
