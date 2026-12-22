@@ -100,6 +100,10 @@ private fun SetupScreen(
                     try {
                         val result = GeminiApi.validate(token.trim())
                         keyStore.save(token.trim())
+                        context.getSharedPreferences("empty_world_model_info", android.content.Context.MODE_PRIVATE).edit()
+                            .putString("id", result.id).putString("display_name", result.displayName)
+                            .putLong("input_limit", result.inputTokenLimit).putLong("output_limit", result.outputTokenLimit)
+                            .putString("version", result.version).apply()
                         token = ""
                         apiConnected = true
                         message = "Подключено: " + result.displayName + " (" + result.id + "). Контекст: " + result.inputTokenLimit + ", максимум ответа: " + result.outputTokenLimit + " токенов. Ключ сохранён на устройстве."
