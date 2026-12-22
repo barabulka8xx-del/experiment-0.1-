@@ -86,7 +86,7 @@ Only the app repository is used for application code. The Idea repository is doc
 - [ ] MAX still needs realistic fictional profiles, feeds, and navigation; current implementation is a minimal local message/feed prototype.
 - [ ] Messenger is currently a local transcript prototype; it is not yet connected to the autonomous agent as a live two-way conversation.
 - [ ] Linux package catalogue does not yet display exact per-package download/install sizes before confirmation; APT reports dependency and size calculations during installation.
-- [ ] Package removal, automatic package updates, and complete profile-level package management are not yet implemented.
+- [x] Profile catalogue supports installing optional packages, updating Debian packages, and removing selected optional packages through an allowlisted APT package set.
 - [ ] The three profile size targets have not yet been verified on a physical Android device. Network installation and PRoot package installation still require on-device testing.
 - [ ] Full app-wide 35 GiB quota enforcement, including every cache, preference, and temporary file, still needs a centralized storage layer.
 - [ ] Scheduled wake-up and reliable continuous background operation are not guaranteed; Android lifecycle limitations remain.
