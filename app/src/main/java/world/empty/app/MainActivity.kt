@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
@@ -64,7 +65,7 @@ private data class UiState(
     val draft: String = "",
     val chatBusy: Boolean = false,
     val messages: List<String> = emptyList(),
-    val maxMessages: List<String> = listOf("Система · Симуляция MAX. Аккаунты и сообщения вымышлены."),
+    val maxMessages: List<String> = emptyList(),
     val apiKey: String = "",
     val apiVisible: Boolean = false,
     val apiMessage: String = "",
@@ -458,11 +459,13 @@ private fun MainShell(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    when (state.experimentView) {
-                        ExperimentView.PC -> PcObserver(experimentId)
-                        ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend, apiConnected)
-                        ExperimentView.MAX -> MaxPanel(state, onDraft, onSender, onMaxSend)
-                        ExperimentView.JOURNAL -> JournalPanel(experimentId)
+                    AnimatedContent(targetState = state.experimentView, label = "experiment-view") { selectedView ->
+                        when (selectedView) {
+                            ExperimentView.PC -> PcObserver(experimentId)
+                            ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend, apiConnected)
+                            ExperimentView.MAX -> MaxPanel(state, onDraft, onSender, onMaxSend)
+                            ExperimentView.JOURNAL -> JournalPanel(experimentId)
+                        }
                     }
                 }
             } else {
@@ -713,7 +716,7 @@ private fun SettingsPanel(
                 Text(if (state.apiBusy) "Проверка…" else "Проверить API и сохранить")
             }
             if (keyStore.hasKey()) OutlinedButton(onClick = onDeleteKey, modifier = Modifier.fillMaxWidth()) { Text("Удалить сохранённый ключ") }
-            Text(state.apiMessage, color = EwMuted, style = MaterialTheme.typography.bodySmall)
+            Text(state.apiMessage, color = if (state.apiMessage.contains("ошибка", true) || state.apiMessage.contains("не пройдена", true)) EwError else EwMuted, style = MaterialTheme.typography.bodySmall)
             Text("Ключ хранится зашифрованным ключом Android Keystore. Он используется транспортным слоем для API-запроса и не включается в текстовый контекст модели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
         Text("LINUX · ДОПОЛНИТЕЛЬНЫЕ МАТЕРИАЛЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
