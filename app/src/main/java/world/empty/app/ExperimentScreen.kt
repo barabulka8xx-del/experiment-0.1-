@@ -79,8 +79,14 @@ fun ExperimentScreen(onBack: () -> Unit) {
                 addLog("КОМАНДА /save · Приватная заметка: $note")
                 status = "ИИ сохранил заметку."
             }
+            command.equals("/stop", true) -> {
+                prefs.edit().putBoolean("auto_resume", false).apply()
+                addLog("КОМАНДА /stop · ИИ самостоятельно завершил текущий цикл исследования.")
+                status = "ИИ остановил текущий цикл. Автоматическое продолжение отключено."
+                running = false
+            }
             command.equals("/help", true) -> {
-                val help = "Доступные команды: /status — ресурсы ноутбука; /save — сохранить заметку; /sleep ЧЧ:ММ — уснуть до указанного времени; /help — список команд."
+                val help = "Доступные команды: /status — ресурсы ноутбука; /save — сохранить заметку; /sleep ЧЧ:ММ — уснуть до указанного времени; /stop — завершить текущий цикл; /help — список команд."
                 addLog(help)
                 status = help
             }
