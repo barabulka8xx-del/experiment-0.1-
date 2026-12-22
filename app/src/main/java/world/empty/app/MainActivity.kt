@@ -433,7 +433,7 @@ private fun PcObserver() {
     var pageTitle by remember { mutableStateOf("Публичная страница") }
     var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
     val commands = prefs.getString("log", "").orEmpty().lineSequence()
-        .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/help") }
+        .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/stop") || it.contains("/help") }
         .toList().takeLast(4)
     LaunchedEffect(url) { note = prefs.getString("note:$url", "") ?: "" }
     val webView = remember {
