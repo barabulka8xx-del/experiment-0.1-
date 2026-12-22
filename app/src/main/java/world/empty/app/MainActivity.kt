@@ -163,7 +163,7 @@ class MainActivity : ComponentActivity() {
                             onSender = { v -> store.change { it.copy(sender = v) } },
                             onSend = {
                                 val sender = state.sender
-                                val line = "$sender · \${state.draft.trim()}"
+                                val line = "$sender · ${state.draft.trim()}"
                                 val next = state.messages + line
                                 prefs.edit().putString("messages", org.json.JSONArray(next).toString()).apply()
                                 store.change { it.copy(messages = next, draft = "", chatBusy = sender == "Человек" && keyStore.hasKey()) }
@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
                                                 prefs.edit().putString("messages", org.json.JSONArray(updated).toString()).apply()
                                                 store.change { it.copy(messages = updated, chatBusy = false) }
                                             } catch (error: Exception) {
-                                                val updated = next + "Система · Ошибка ответа ИИ: \${error.message ?: "неизвестная ошибка"}"
+                                                val updated = next + "Система · Ошибка ответа ИИ: ${error.message ?: "неизвестная ошибка"}"
                                                 prefs.edit().putString("messages", org.json.JSONArray(updated).toString()).apply()
                                                 store.change { it.copy(messages = updated, chatBusy = false) }
                                             }
