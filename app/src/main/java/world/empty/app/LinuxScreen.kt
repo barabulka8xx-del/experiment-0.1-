@@ -1,6 +1,8 @@
 package world.empty.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,12 +27,13 @@ fun LinuxScreen(onBack: () -> Unit) {
     var selectedProfile by remember { mutableStateOf("minimal") }
     var showExtras by remember { mutableStateOf(false) }
 
+    EmptyWorldTheme {
     if (showExtras) {
         ProfileScreen(onBack = { showExtras = false })
-    } else Column(Modifier.fillMaxSize().padding(16.dp)) {
+    } else Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("Локальный Linux", style = MaterialTheme.typography.titleLarge)
+            Text("Linux-среда", color = EmptyWorldPalette.text, style = MaterialTheme.typography.headlineSmall)
         }
         Text("Debian arm64 · PRoot · работает на процессоре телефона", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
