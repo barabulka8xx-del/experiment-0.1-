@@ -479,7 +479,7 @@ private fun TelemetryPanel(experimentId: String) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("empty_world_experiment_$experimentId", 0) }
     val keyStore = remember(experimentId) { ApiKeyStore(context, experimentId) }
-    val meter = remember { ResourceMeter(context) }
+    val meter = remember(experimentId) { ResourceMeter(context, experimentId) }
     var snapshot by remember { mutableStateOf(meter.snapshot()) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); snapshot = meter.snapshot() } }
     CardBox {
@@ -601,7 +601,7 @@ private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Strin
 @Composable
 private fun JournalPanel(experimentId: String) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
+    val prefs = remember(experimentId) { context.getSharedPreferences("empty_world_experiment_$experimentId", 0) }
     var log by remember { mutableStateOf(prefs.getString("log", "") ?: "") }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); log = prefs.getString("log", "") ?: "" } }
     Column(Modifier.fillMaxSize()) {
