@@ -141,7 +141,28 @@ class LinuxEnvironment(private val context: Context) {
         }
         val names = packages.distinct().joinToString(" ")
         val result = run("apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $names")
+        check(result.endsWith("[exit code: 0]")) { "Установка пакетов завершилась ошибкой: $result" }
         check(quota.canAllocate(0L)) { "После установки превышена квота EMPTY WORLD 35 ГБ." }
+        return result
+    }
+
+    suspend fun updatePackages(): String {
+        require(isInstalled()) { "Сначала установите базовую Debian-среду." }
+        val result = run("apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y")
+        check(result.endsWith("[exit code: 0]")) { "Обновление Linux завершилось ошибкой: $result" }
+        return result
+    }
+
+    suspend fun removePackages(packages: List<String>): String {
+        require(isInstalled()) { "Сначала установите базовую Debian-среду." }
+        val removable = setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential",
+            "nodejs", "npm", "htop", "unzip", "zip", "procps", "less", "file", "dnsutils")
+        require(packages.isNotEmpty() && packages.all { it in removable }) {
+            "Этот пакет нельзя удалять из каталога дополнительных материалов."
+        }
+        val names = packages.distinct().joinToString(" ")
+        val result = run("DEBIAN_FRONTEND=noninteractive apt-get remove -y $names")
+        check(result.endsWith("[exit code: 0]")) { "Удаление пакета завершилось ошибкой: $result" }
         return result
     }
 
