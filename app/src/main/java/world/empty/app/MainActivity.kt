@@ -112,12 +112,15 @@ class MainActivity : ComponentActivity() {
                 if (linux.isInstalled()) store.change { it.copy(setupStep = 3) }
             }
 
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = EwAmber, onPrimary = Color(0xFF17130A), background = EwBg,
-                surface = EwCard, onSurface = EwText, onBackground = EwText,
-                secondary = EwMuted, error = EwError
-            )) {
-                Surface(Modifier.fillMaxSize(), color = EwBg) {
+            EmptyWorldTheme {
+                Surface(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color(0xFF0B0D11), EwBg, Color(0xFF080A0D))
+                        )
+                    ),
+                    color = EwBg
+                ) {
                     if (activeExperimentId.isBlank()) {
                         ExperimentHome(
                             experiments = experiments,
