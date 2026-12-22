@@ -1,10 +1,10 @@
-# EMPTY WORLD — Android prototype 0.4
+# EMPTY WORLD — Android prototype 0.45
 
 EMPTY WORLD is an Android experiment with one autonomous AI researcher living in a simulated laptop in a basement powered by solar panels. Gemini is the reasoning engine, not the agent's identity.
 
-## Current release: 0.4
+## Current release: 0.45
 
-- [x] Android app version 0.4 (versionCode 4).
+- [x] Android app version 0.45 (versionCode 5).
 - [x] Gemini 3.5 Flash model ID: `gemini-3.5-flash`.
 - [x] API setup calls the model-list endpoint, finds the exact model, reads its advertised input/output token limits, then sends a tiny generation probe to verify actual access.
 - [x] API key remains encrypted with Android Keystore (AES-GCM).
@@ -38,7 +38,7 @@ The single agent can read public HTTP(S) pages in Android WebView, choose the ne
 - `/status` — inspect local resources;
 - `/save` — save the current observation privately;
 - `/sleep HH:mm` — persist a sleep/wake time;
-- `/stop` — stop the loop.
+- `/help` — show the agent command list.
 
 The agent is not told the explanation for the environment and must not treat missing content as proof of a disappearance. It may not log into accounts, submit forms, send messages, publish comments, make purchases, download executables, or modify remote websites.
 
@@ -72,3 +72,24 @@ Target device: Android, including Samsung Galaxy A34. EMPTY WORLD's 35 GiB stora
 - Concept documentation: https://github.com/barabulka8xx-del/Idea
 
 Only the app repository is used for application code. The Idea repository is documentation and is not modified by this release.
+
+
+## Release 0.45 implementation notes
+
+- [x] Three Linux setup choices are shown: minimal (~250 MB target), standard (~500 MB target), and extended (~1 GB target). These are estimates, not guaranteed download sizes.
+- [x] Every base profile install proceeds to the optional Linux materials screen, including the extended profile.
+- [x] The optional catalog includes Python, pip, Git, Nano, Vim, C/C++ build tools, Node.js/npm, htop, and archive utilities. Packages are installed from Debian APT repositories; APT resolves dependencies.
+- [x] The profile screen displays Linux readiness diagnostics: installation state, device ABI, available RAM, app-partition free space, network connectivity, and measured Debian rootfs size.
+- [x] Browser notes and agent notes now use the same local preference store, so agent notes can be seen in the browser UI for matching URLs.
+- [x] Added local MAX-style simulator and local messenger prototypes. Their messages are fictional/local and are not sent to real services.
+- [x] Agent command list includes `/status`, `/save`, `/sleep HH:mm`, and `/help`. The agent does not have a `/stop` command. The visible user pause control is separate.
+- [ ] MAX still needs realistic fictional profiles, feeds, and navigation; current implementation is a minimal local message/feed prototype.
+- [ ] Messenger is currently a local transcript prototype; it is not yet connected to the autonomous agent as a live two-way conversation.
+- [ ] Linux package catalogue does not yet display exact per-package download/install sizes before confirmation; APT reports dependency and size calculations during installation.
+- [ ] Package removal, automatic package updates, and complete profile-level package management are not yet implemented.
+- [ ] The three profile size targets have not yet been verified on a physical Android device. Network installation and PRoot package installation still require on-device testing.
+- [ ] Full app-wide 35 GiB quota enforcement, including every cache, preference, and temporary file, still needs a centralized storage layer.
+- [ ] Scheduled wake-up and reliable continuous background operation are not guaranteed; Android lifecycle limitations remain.
+- [ ] Full structured research memory, real-world battery/solar telemetry, and a graphical Linux desktop are not implemented.
+
+Version 0.45 is a functional prototype increment, not a claim that every item in the full Idea specification is complete or device-tested.
