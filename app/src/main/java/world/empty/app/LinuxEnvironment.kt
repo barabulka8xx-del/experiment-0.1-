@@ -134,7 +134,7 @@ class LinuxEnvironment(private val context: Context) {
         require(isInstalled()) { "Сначала установите базовую Debian-среду." }
         val allowed = setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential",
             "nodejs", "npm", "htop", "unzip", "zip", "procps", "less", "file",
-            "iproute2", "iputils-ping", "dnsutils", "curl", "wget", "ca-certificates")
+            "iproute2", "iputils-ping", "dnsutils", "curl", "wget", "ca-certificates", "psmisc", "lsof", "tree", "rsync", "strace")
         require(packages.isNotEmpty() && packages.all { it in allowed }) { "В каталоге есть неизвестный пакет." }
         check(quota.canAllocate(512L * 1024 * 1024)) {
             "Недостаточно свободного места в квоте EMPTY WORLD 35 ГБ для безопасной установки пакетов."
