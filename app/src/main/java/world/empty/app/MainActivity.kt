@@ -7,6 +7,10 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Experiment
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,7 +75,7 @@ private data class UiState(
     val extraBusy: Boolean = false,
     val extraMessage: String = "",
     val readiness: String = "",
-    val selectedModel: String = "gemini-3.5-flash"
+    val selectedModel: String = GeminiApi.MODEL_ID
 )
 
 private class UiStateStore {
@@ -326,7 +330,7 @@ private fun SetupWizard(
 ) {
     val context = LocalContext.current
     val linux = remember { LinuxEnvironment(context) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -468,11 +472,15 @@ private fun MainShell(
                 )
             }
         }
-        NavigationBar(containerColor = EwCard, contentColor = EwText) {
+        NavigationBar(containerColor = EwCard, contentColor = EwText, tonalElevation = 8.dp) {
             NavigationBarItem(selected = state.tab == MainTab.EXPERIMENT, onClick = { onTab(MainTab.EXPERIMENT) },
-                icon = { Text("◉") }, label = { Text("Эксперименты") })
+                icon = { Icon(Icons.Outlined.Experiment, contentDescription = null) }, label = { Text("Эксперименты") },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
+                    indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
             NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
-                icon = { Text("⚙") }, label = { Text("Настройки") })
+                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) }, label = { Text("Настройки") },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
+                    indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
         }
     }
 }
@@ -645,7 +653,12 @@ private fun SettingsPanel(
 ) {
     val context = LocalContext.current
     val keyStore = remember(experimentId) { ApiKeyStore(context, experimentId) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scope = rememberCoroutineScope()
+    var modelOptions by remember(experimentId) { mutableStateOf(emptyList<GeminiModelInfo>()) }
+    var modelMenu by remember { mutableStateOf(false) }
+    var modelLookupBusy by remember { mutableStateOf(false) }
+    var modelLookupMessage by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
         Text("ПРОВАЙДЕР ИИ · GOOGLE AI STUDIO", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
@@ -653,6 +666,42 @@ private fun SettingsPanel(
             Text("Google Gemini", color = EwText)
             Text("Модель API", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             OutlinedTextField(state.selectedModel, onModel, Modifier.fillMaxWidth(), singleLine = true, label = { Text("ID модели") })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            modelLookupBusy = true
+                            modelLookupMessage = "Получаем модели из Google AI Studio…"
+                            try {
+                                val key = state.apiKey.trim().ifBlank { keyStore.read().orEmpty() }
+                                modelOptions = GeminiApi.listModels(key)
+                                if (modelOptions.isEmpty()) modelLookupMessage = "API не вернул моделей с generateContent."
+                                else modelLookupMessage = "Найдено доступных моделей: " + modelOptions.size
+                                if (state.selectedModel !in modelOptions.map { it.id } && modelOptions.isNotEmpty()) onModel(modelOptions.first().id)
+                            } catch (error: Exception) {
+                                modelLookupMessage = "Ошибка списка моделей: " + (error.message ?: "неизвестная ошибка")
+                            } finally { modelLookupBusy = false }
+                        }
+                    },
+                    enabled = !modelLookupBusy && (state.apiKey.isNotBlank() || keyStore.hasKey()),
+                    modifier = Modifier.weight(1f)
+                ) { Text(if (modelLookupBusy) "Загрузка…" else "Обновить модели") }
+                Box {
+                    TextButton(onClick = { modelMenu = true }, enabled = modelOptions.isNotEmpty()) { Text("Выбрать") }
+                    DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                        modelOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Column {
+                                    Text(option.displayName)
+                                    Text(option.id, color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                                } },
+                                onClick = { onModel(option.id); modelMenu = false }
+                            )
+                        }
+                    }
+                }
+            }
+            if (modelLookupMessage.isNotBlank()) Text(modelLookupMessage, color = EwMuted, style = MaterialTheme.typography.labelSmall)
             OutlinedTextField(
                 state.apiKey, onKey, Modifier.fillMaxWidth(),
                 label = { Text("API-ключ Google AI Studio") }, singleLine = true,
@@ -703,7 +752,7 @@ private fun SettingsPanel(
 
 @Composable
 private fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+    Card(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = EwCard),
         border = androidx.compose.foundation.BorderStroke(1.dp, EwBorder)) {
