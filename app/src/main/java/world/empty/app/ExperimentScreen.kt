@@ -167,7 +167,11 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                         }
                         val resourceStatus = "$charge; today's steps ${resource.stepsToday}; today's tokens ${resource.dailyInputTokens + resource.dailyOutputTokens}; last-minute requests ${resource.requestsLastMinute}; local safety cap 8 requests/minute; provider RPM/TPM/RPD quotas are not exposed by this endpoint and are unknown."
                         meter.markRequest()
-                        val decision = ExperimentAgent.decide(apiKey, currentUrl, pageText, log, resourceStatus, modelId)
+                        val maxInbox = try {
+                            val savedMax = JSONArray(prefs.getString("max_messages", "[]"))
+                            (0 until savedMax.length()).joinToString("\n") { savedMax.optString(it) }
+                        } catch (_: Exception) { "" }
+                        val decision = ExperimentAgent.decide(apiKey, currentUrl, pageText, log, resourceStatus, modelId, maxInbox)
                         meter.record(decision.inputTokens, decision.outputTokens)
                         meter.recordStep()
                         resource = meter.snapshot()
@@ -193,6 +197,17 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                                 delay(1000)
                             }
                             "command" -> executeCommand(decision.command, observation)
+                            "send_max" -> {
+                                val reply = decision.note.trim()
+                                if (reply.isNotBlank()) {
+                                    val messages = try { JSONArray(prefs.getString("max_messages", "[]")) } catch (_: Exception) { JSONArray() }
+                                    messages.put("ИИ · $reply")
+                                    prefs.edit().putString("max_messages", messages.toString()).apply()
+                                    addLog("MAX · ИИ ответил в локальном мессенджере: $reply")
+                                    status = "ИИ отправил ответ в MAX."
+                                } else addLog("MAX · Модель выбрала ответ, но текст пуст.")
+                                delay(1000)
+                            }
                             else -> {
                                 addLog("ИИ решил сделать паузу после текущего этапа.")
                                 status = "ИИ завершил текущую сессию. Можно продолжить позже."
