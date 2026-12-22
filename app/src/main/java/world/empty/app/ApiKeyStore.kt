@@ -51,7 +51,7 @@ data class GeminiModelInfo(val id: String, val displayName: String, val inputTok
 
 object GeminiApi {
     const val MODEL_ID = "gemini-3.5-flash"
-    suspend fun validate(apiKey: String): GeminiModelInfo = withContext(Dispatchers.IO) {
+    suspend fun validate(apiKey: String, modelId: String = MODEL_ID): GeminiModelInfo = withContext(Dispatchers.IO) {
         require(apiKey.isNotBlank()) { "Введите API-ключ." }
         val key = URLEncoder.encode(apiKey.trim(), "UTF-8")
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$key")
@@ -69,13 +69,13 @@ object GeminiApi {
             for (i in 0 until models.length()) {
                 val m = models.optJSONObject(i) ?: continue
                 val methods = m.optJSONArray("supportedGenerationMethods") ?: JSONArray()
-                if (m.optString("name").removePrefix("models/") == MODEL_ID &&
+                if (m.optString("name").removePrefix("models/") == modelId &&
                     (0 until methods.length()).any { methods.optString(it) == "generateContent" }) { found = m; break }
             }
-            val m = found ?: throw IllegalStateException("API-ключ принят, но модель $MODEL_ID не доступна этому проекту.")
-            val info = GeminiModelInfo(MODEL_ID, m.optString("displayName", "Gemini 3.5 Flash"),
+            val m = found ?: throw IllegalStateException("API-ключ принят, но модель $modelId не доступна этому проекту.")
+            val info = GeminiModelInfo(modelId, m.optString("displayName", "Gemini 3.5 Flash"),
                 m.optLong("inputTokenLimit", 0L), m.optLong("outputTokenLimit", 0L), m.optString("version", "unknown"))
-            val probe = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL_ID:generateContent?key=$key")
+            val probe = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$key")
                 .openConnection() as HttpURLConnection
             try {
                 probe.requestMethod = "POST"; probe.connectTimeout = 15000; probe.readTimeout = 20000
