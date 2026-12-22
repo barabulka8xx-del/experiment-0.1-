@@ -184,7 +184,7 @@ private fun SetupScreen(
 private fun BrowserScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember {
-        context.getSharedPreferences("empty_world_browser_notes", android.content.Context.MODE_PRIVATE)
+        context.getSharedPreferences("empty_world_experiment", android.content.Context.MODE_PRIVATE)
     }
     var address by remember { mutableStateOf("https://www.reddit.com") }
     var currentUrl by remember { mutableStateOf("https://www.reddit.com") }
