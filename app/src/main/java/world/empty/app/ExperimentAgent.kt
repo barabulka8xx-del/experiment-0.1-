@@ -18,7 +18,7 @@ class ApiRequestException(message: String, val httpCode: Int, val retryAfterSeco
 
 object ExperimentAgent {
     suspend fun decide(apiKey: String, pageUrl: String, pageText: String, history: String,
-                       resourceStatus: String): AgentDecision = withContext(Dispatchers.IO) {
+                       resourceStatus: String, modelId: String = GeminiApi.MODEL_ID): AgentDecision = withContext(Dispatchers.IO) {
         val instructions = """
 You are the single AI living and working on your own laptop in the basement of EMPTY WORLD.
 Your laptop is powered by solar panels. Gemini is only the model engine, not your identity.
@@ -49,7 +49,7 @@ ${history.takeLast(7000)}
 Choose one useful next action. Keep observation concise.
 """.trimIndent()
         val key = URLEncoder.encode(apiKey.trim(), "UTF-8")
-        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/${GeminiApi.MODEL_ID}:generateContent?key=$key")
+        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$key")
             .openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -82,7 +82,7 @@ Choose one useful next action. Keep observation concise.
                 json.optString("note"), json.optString("command"),
                 usage?.optLong("promptTokenCount", 0L) ?: 0L,
                 usage?.optLong("candidatesTokenCount", 0L) ?: 0L,
-                root.optString("modelVersion", GeminiApi.MODEL_ID))
+                root.optString("modelVersion", modelId))
         } finally { connection.disconnect() }
     }
 }
