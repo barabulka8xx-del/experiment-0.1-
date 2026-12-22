@@ -88,13 +88,21 @@ class MainActivity : ComponentActivity() {
             val store = remember { UiStateStore() }
             val state by store.state.collectAsState()
             val context = androidx.compose.ui.platform.LocalContext.current
-            val linux = remember { LinuxEnvironment(context) }
-            val keyStore = remember { ApiKeyStore(context) }
             val scope = rememberCoroutineScope()
-            val prefs = remember { context.getSharedPreferences("empty_world_experiment", 0) }
-            val modelPrefs = remember { context.getSharedPreferences("empty_world_model_info", 0) }
+            val registry = remember { ExperimentRegistry(context) }
+            var activeExperimentId by remember { mutableStateOf("") }
+            var experiments by remember { mutableStateOf(registry.all()) }
+            var homeSettings by remember { mutableStateOf(false) }
+            var homeBusy by remember { mutableStateOf(false) }
+            var homeMessage by remember { mutableStateOf("") }
+            val experimentKey = activeExperimentId.ifBlank { "default" }
+            val linux = remember(experimentKey) { LinuxEnvironment(context, experimentKey) }
+            val keyStore = remember(experimentKey) { ApiKeyStore(context, experimentKey) }
+            val prefs = remember(experimentKey) { context.getSharedPreferences("empty_world_experiment_$experimentKey", 0) }
+            val modelPrefs = remember(experimentKey) { context.getSharedPreferences("empty_world_model_info_$experimentKey", 0) }
 
-            LaunchedEffect(Unit) {
+            LaunchedEffect(activeExperimentId) {
+                if (activeExperimentId.isBlank()) return@LaunchedEffect
                 val saved = try {
                     val arr = org.json.JSONArray(prefs.getString("messages", "[]"))
                     (0 until arr.length()).map { arr.optString(it) }
@@ -110,7 +118,42 @@ class MainActivity : ComponentActivity() {
                 secondary = EwMuted, error = EwError
             )) {
                 Surface(Modifier.fillMaxSize(), color = EwBg) {
-                    if (state.setupStep < 3) {
+                    if (activeExperimentId.isBlank()) {
+                        ExperimentHome(
+                            experiments = experiments,
+                            activeTab = !homeSettings,
+                            busy = homeBusy,
+                            message = homeMessage,
+                            onSettings = { homeSettings = true },
+                            onSelect = { item ->
+                                activeExperimentId = item.id
+                                homeSettings = false
+                                store.change { it.copy(setupStep = if (LinuxEnvironment(context, item.id).isInstalled()) 3 else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
+                            },
+                            onCreate = { name, token, modelId ->
+                                scope.launch {
+                                    homeBusy = true
+                                    homeMessage = "Проверяем API и модель…"
+                                    try {
+                                        val info = GeminiApi.validate(token, modelId.trim())
+                                        val record = registry.add(name, info.id)
+                                        ApiKeyStore(context, record.id).save(token)
+                                        context.getSharedPreferences("empty_world_model_info_${record.id}", 0).edit()
+                                            .putString("id", info.id).putString("display_name", info.displayName)
+                                            .putLong("input_limit", info.inputTokenLimit).putLong("output_limit", info.outputTokenLimit)
+                                            .putString("version", info.version).apply()
+                                        experiments = registry.all()
+                                        activeExperimentId = record.id
+                                        homeSettings = false
+                                        homeMessage = ""
+                                        store.change { it.copy(setupStep = 0, selectedModel = info.id, apiMessage = "API подключён: ${info.displayName}") }
+                                    } catch (error: Exception) {
+                                        homeMessage = "Не удалось создать эксперимент: ${error.message ?: "ошибка API"}"
+                                    } finally { homeBusy = false }
+                                }
+                            }
+                        )
+                    } else if (state.setupStep < 3) {
                         SetupWizard(
                             state = state,
                             onProfile = { v -> store.change { it.copy(profile = v) } },
@@ -151,13 +194,13 @@ class MainActivity : ComponentActivity() {
                             onRetry = { store.change { it.copy(setupStep = 0) } }
                         )
                     } else if (state.agentConsole) {
-                        ExperimentScreen(onBack = { store.change { it.copy(agentConsole = false) } })
+                        ExperimentScreen(experimentId = activeExperimentId, onBack = { store.change { it.copy(agentConsole = false) } })
                     } else {
                         MainShell(
                             state = state,
                             usedBytes = budget.usedBytes(),
                             limitBytes = budget.limitBytes(),
-                            onTab = { tab -> store.change { it.copy(tab = tab) } },
+                            onTab = { tab -> if (tab == MainTab.EXPERIMENT) { activeExperimentId = ""; experiments = registry.all(); homeSettings = false } else store.change { it.copy(tab = tab) } },
                             onView = { view -> store.change { it.copy(experimentView = view) } },
                             onDraft = { v -> store.change { it.copy(draft = v) } },
                             onSender = { v -> store.change { it.copy(sender = v) } },
