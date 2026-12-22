@@ -9,7 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Experiment
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -474,7 +474,7 @@ private fun MainShell(
         }
         NavigationBar(containerColor = EwCard, contentColor = EwText, tonalElevation = 8.dp) {
             NavigationBarItem(selected = state.tab == MainTab.EXPERIMENT, onClick = { onTab(MainTab.EXPERIMENT) },
-                icon = { Icon(Icons.Outlined.Experiment, contentDescription = null) }, label = { Text("Эксперименты") },
+                icon = { Icon(Icons.Outlined.Science, contentDescription = null) }, label = { Text("Эксперименты") },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
                     indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
             NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
