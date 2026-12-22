@@ -53,7 +53,8 @@ fun ExperimentHome(
     message: String,
     onCreate: (String, String, String) -> Unit,
     onSelect: (ExperimentRecord) -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    onExperiments: () -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -93,7 +94,7 @@ fun ExperimentHome(
             if (message.isNotBlank()) Text(message, color = Color(0xFFD29922), modifier = Modifier.padding(top = 12.dp))
         }
         NavigationBar(containerColor = Color(0xFF12161C)) {
-            NavigationBarItem(selected = activeTab, onClick = { /* already on experiments */ }, icon = { Text("◉") }, label = { Text("Эксперименты") })
+            NavigationBarItem(selected = activeTab, onClick = onExperiments, icon = { Text("◉") }, label = { Text("Эксперименты") })
             NavigationBarItem(selected = !activeTab, onClick = onSettings, icon = { Text("⚙") }, label = { Text("Настройки") })
         }
     }
