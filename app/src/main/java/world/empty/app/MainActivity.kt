@@ -32,9 +32,18 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var browserOpen by remember { mutableStateOf(false) }
                 var linuxOpen by remember { mutableStateOf(false) }
-                var experimentOpen by remember { mutableStateOf(false) }\n                var profileOpen by remember { mutableStateOf(false) }\n                var maxOpen by remember { mutableStateOf(false) }\n                var messengerOpen by remember { mutableStateOf(false) }
+                var experimentOpen by remember { mutableStateOf(false) }
+                var profileOpen by remember { mutableStateOf(false) }
+                var maxOpen by remember { mutableStateOf(false) }
+                var messengerOpen by remember { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize()) {
-                    if (linuxOpen) {
+                    if (profileOpen) {
+                        ProfileScreen(onBack = { profileOpen = false })
+                    } else if (maxOpen) {
+                        MaxSimulatorScreen(onBack = { maxOpen = false })
+                    } else if (messengerOpen) {
+                        MessengerScreen(onBack = { messengerOpen = false })
+                    } else if (linuxOpen) {
                         LinuxScreen(onBack = { linuxOpen = false })
                     } else if (experimentOpen) {
                         ExperimentScreen(onBack = { experimentOpen = false })
@@ -46,7 +55,10 @@ class MainActivity : ComponentActivity() {
                             limitBytes = budget.limitBytes(),
                             onOpenBrowser = { browserOpen = true },
                             onOpenLinux = { linuxOpen = true },
-                            onStartExperiment = { experimentOpen = true },\n                            onOpenProfile = { profileOpen = true },\n                            onOpenMax = { maxOpen = true },\n                            onOpenMessenger = { messengerOpen = true }
+                            onStartExperiment = { experimentOpen = true },
+                            onOpenProfile = { profileOpen = true },
+                            onOpenMax = { maxOpen = true },
+                            onOpenMessenger = { messengerOpen = true }
                         )
                     }
                 }
@@ -61,7 +73,10 @@ private fun SetupScreen(
     limitBytes: Long,
     onOpenBrowser: () -> Unit,
     onOpenLinux: () -> Unit,
-    onStartExperiment: () -> Unit
+    onStartExperiment: () -> Unit,
+    onOpenProfile: () -> Unit,
+    onOpenMax: () -> Unit,
+    onOpenMessenger: () -> Unit
 ) {
     val context = LocalContext.current
     val keyStore = remember { ApiKeyStore(context) }
@@ -149,6 +164,9 @@ private fun SetupScreen(
         OutlinedButton(onClick = onOpenLinux, modifier = Modifier.fillMaxWidth()) {
             Text("Открыть локальный Linux (Debian)")
         }
+        OutlinedButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) { Text("Профиль · Linux-инструменты") }
+        OutlinedButton(onClick = onOpenMax, modifier = Modifier.fillMaxWidth()) { Text("MAX · симулятор") }
+        OutlinedButton(onClick = onOpenMessenger, modifier = Modifier.fillMaxWidth()) { Text("Мессенджер") }
         Spacer(Modifier.height(18.dp))
         Text("Хранилище EMPTY WORLD")
         Text(
