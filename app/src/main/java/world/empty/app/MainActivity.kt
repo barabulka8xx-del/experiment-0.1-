@@ -51,6 +51,7 @@ private enum class MainTab { EXPERIMENT, SETTINGS }
 private enum class ExperimentView { PC, CHAT, MAX, JOURNAL }
 private data class UiState(
     val setupStep: Int = 0,
+    val agentConsole: Boolean = false,
     val profile: String = "minimal",
     val extras: Set<String> = emptySet(),
     val tab: MainTab = MainTab.EXPERIMENT,
@@ -148,6 +149,8 @@ class MainActivity : ComponentActivity() {
                             onStart = { store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) } },
                             onRetry = { store.change { it.copy(setupStep = 0) } }
                         )
+                    } else if (state.agentConsole) {
+                        ExperimentScreen(onBack = { store.change { it.copy(agentConsole = false) } })
                     } else {
                         MainShell(
                             state = state,
@@ -206,7 +209,7 @@ class MainActivity : ComponentActivity() {
                             installedPackages = linux.installedPackages(),
                             linuxInstalled = linux.isInstalled(),
                             readiness = linux.readinessReport(),
-                            onLaunchAgent = { /* агент открывается отдельной существующей панелью через журнал */ },
+                            onLaunchAgent = { store.change { it.copy(agentConsole = true) } },
                             onRestartSetup = { store.change { it.copy(setupStep = 0) } }
                         )
                     }
@@ -354,6 +357,7 @@ private fun MainShell(
                 Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
                 Text(if (state.tab == MainTab.EXPERIMENT) "V0.47 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
+            if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = EwAmber) }
             Text("●  ${if (linuxInstalled) "LINUX READY" else "LINUX OFF"}", color = if (linuxInstalled) EwOk else EwError, style = MaterialTheme.typography.labelSmall)
         }
         HorizontalDivider(color = EwBorder)
