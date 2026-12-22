@@ -46,7 +46,7 @@ class LinuxEnvironment(private val context: Context) {
                         total += count
                         check(quota.canAllocate(total + 220L * 1024 * 1024)) { "Загрузка остановлена: превышается лимит 35 ГБ." }
                         output.write(buffer, 0, count)
-                        if (expected > 0) onProgress("Скачивание Debian: ${(total * 100 / expected).coerceIn(0, 100)}%")
+                        if (expected > 0) onProgress("Скачивание Debian: ${total / (1024 * 1024)} МБ из ${expected / (1024 * 1024)} МБ · ${(total * 100 / expected).coerceIn(0, 100)}%")
                     }
                 }
             }
