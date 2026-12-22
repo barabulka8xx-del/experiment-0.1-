@@ -16,8 +16,8 @@ data class ResourceSnapshot(
         ((remainingTokens * 100L) / budgetTokens).toInt().coerceIn(0, 100)
 }
 
-class ResourceMeter(context: Context) {
-    private val prefs = context.getSharedPreferences("empty_world_resource_meter", Context.MODE_PRIVATE)
+class ResourceMeter(context: Context, experimentId: String = "default") {
+    private val prefs = context.getSharedPreferences("empty_world_resource_meter_$experimentId", Context.MODE_PRIVATE)
     private fun today() = LocalDate.now(ZoneId.systemDefault()).toString()
 
     fun snapshot(): ResourceSnapshot {
