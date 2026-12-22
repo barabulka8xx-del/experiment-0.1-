@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                             listOf(Color(0xFF0B0D11), EwBg, Color(0xFF080A0D))
                         )
                     ),
-                    color = EwBg
+                    color = Color.Transparent
                 ) {
                     if (activeExperimentId.isBlank()) {
                         ExperimentHome(
