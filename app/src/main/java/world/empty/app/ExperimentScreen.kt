@@ -241,7 +241,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF0A0C0F)).statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("ЭКСПЕРИМЕНТ · V0.47", style = MaterialTheme.typography.titleMedium)
+            Text("ЭКСПЕРИМЕНТ · V0.48", style = MaterialTheme.typography.titleMedium)
         }
         Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
