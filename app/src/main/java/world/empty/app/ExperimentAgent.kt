@@ -60,7 +60,7 @@ Choose one useful next action. Keep observation concise.
             val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
                 JSONArray().put(JSONObject().put("text", prompt)))))
                 .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
-                    .put("temperature", 0.7).put("maxOutputTokens", 2048))
+                    .put("maxOutputTokens", 2048).put("thinkingConfig", JSONObject().put("thinkingLevel", "HIGH")))
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
