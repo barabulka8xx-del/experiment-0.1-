@@ -28,7 +28,7 @@ fun ExperimentScreen(onBack: () -> Unit) {
     var resource by remember { mutableStateOf(meter.snapshot()) }
     var running by remember { mutableStateOf(false) }
     var pageLoaded by remember { mutableStateOf(false) }
-    var currentUrl by remember { mutableStateOf("https://www.reddit.com/") }
+    var currentUrl by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
     var log by remember { mutableStateOf(prefs.getString("log", "") ?: "") }
     var status by remember { mutableStateOf("Ноутбук в подвале включён. ИИ ожидает запуска.") }
     var sleepUntil by remember { mutableStateOf(prefs.getLong("sleep_until", 0L)) }
@@ -39,10 +39,12 @@ fun ExperimentScreen(onBack: () -> Unit) {
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     currentUrl = url
+                    prefs.edit().putString("current_url", url).apply()
                     pageLoaded = true
                 }
             }
@@ -51,7 +53,7 @@ fun ExperimentScreen(onBack: () -> Unit) {
     }
 
     fun addLog(line: String) {
-        val updated = (log + "\n" + line).trim().takeLast(18000)
+        val updated = (log + "\n" + line).trim().takeLast(24000)
         log = updated
         prefs.edit().putString("log", updated).apply()
     }
@@ -61,17 +63,18 @@ fun ExperimentScreen(onBack: () -> Unit) {
         when {
             command.equals("/status", true) -> {
                 resource = meter.snapshot()
-                addLog("КОМАНДА /status · Заряд: ${resource.chargePercent}% · Остаток: ${resource.remainingTokens} токенов.")
-                status = "ИИ проверил заряд ноутбука: ${resource.chargePercent}%."
+                addLog("КОМАНДА /status · Заряд: ${resource.chargePercent}% · Остаток дневного бюджета: ${resource.remainingTokens} токенов.")
+                status = "ИИ проверил ресурсы ноутбука."
             }
             command.equals("/save", true) -> {
                 val note = observation.ifBlank { "Сохранено текущее состояние исследования." }
                 prefs.edit().putString("note:$currentUrl", note).apply()
                 addLog("КОМАНДА /save · Приватная заметка: $note")
-                status = "ИИ сохранил заметку в памяти ноутбука."
+                status = "ИИ сохранил заметку."
             }
             command.equals("/stop", true) -> {
-                addLog("КОМАНДА /stop · ИИ остановил исследовательский цикл.")
+                prefs.edit().putBoolean("auto_resume", false).apply()
+                addLog("КОМАНДА /stop · ИИ остановил исследование.")
                 status = "ИИ остановил исследование."
                 running = false
             }
@@ -79,19 +82,16 @@ fun ExperimentScreen(onBack: () -> Unit) {
                 val wakeAt = parseWakeTime(command)
                 if (wakeAt == null) {
                     addLog("Команда не распознана: $command. Используй /sleep 07:00.")
-                    status = "Не удалось разобрать время. Формат: /sleep 07:00."
+                    status = "Формат сна: /sleep 07:00."
                 } else {
-                    prefs.edit().putLong("sleep_until", wakeAt).apply()
+                    prefs.edit().putLong("sleep_until", wakeAt).putBoolean("auto_resume", true).apply()
                     sleepUntil = wakeAt
                     addLog("КОМАНДА $command · ИИ сохранил состояние и уснул.")
                     status = "Ноутбук спит до ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(wakeAt))}."
                     running = false
                 }
             }
-            else -> {
-                addLog("Неизвестная команда ИИ: $command")
-                status = "Команда не распознана. Доступны /sleep, /status, /save и /stop."
-            }
+            else -> { addLog("Неизвестная команда ИИ: $command"); status = "Команда не распознана." }
         }
     }
 
@@ -103,9 +103,12 @@ fun ExperimentScreen(onBack: () -> Unit) {
             if (wait > 0L) delay(wait)
             prefs.edit().remove("sleep_until").apply()
             sleepUntil = 0L
-            status = "ИИ проснулся. Проверяю состояние ноутбука."
+            status = "ИИ проснулся. Восстанавливаю исследование."
             resource = meter.snapshot()
             if (!apiKey.isNullOrBlank() && resource.remainingTokens > 0L) running = true
+        } else if (prefs.getBoolean("auto_resume", false) && !apiKey.isNullOrBlank()) {
+            status = "Восстанавливаю сохранённый исследовательский цикл."
+            running = true
         }
     }
 
@@ -114,19 +117,25 @@ fun ExperimentScreen(onBack: () -> Unit) {
             if (apiKey.isNullOrBlank()) {
                 status = "Сначала подключи API-ключ Gemini."
                 running = false
+                prefs.edit().putBoolean("auto_resume", false).apply()
             } else {
-                status = "ИИ начал исследование. Ноутбук работает от виртуального солнечного питания."
-                var turns = 0
-                while (running && turns < 30) {
+                prefs.edit().putBoolean("auto_resume", true).apply()
+                status = "ИИ самостоятельно исследует открытый интернет."
+                while (running) {
                     try {
                         resource = meter.snapshot()
                         if (resource.remainingTokens <= 0L) {
-                            status = "Виртуальная батарея разряжена: внутренний лимит исчерпан."
-                            addLog("ЭНЕРГОСБЕРЕЖЕНИЕ · Лимит токенов исчерпан. Жду восстановления ресурса.")
+                            status = "Дневной виртуальный энергетический бюджет исчерпан. Продолжу завтра."
+                            addLog("ЭНЕРГОСБЕРЕЖЕНИЕ · Дневной внутренний бюджет исчерпан.")
                             running = false
                             break
                         }
-                        if (!pageLoaded) delay(2500)
+                        val pacing = meter.millisUntilMinuteSlot()
+                        if (pacing > 0L) {
+                            status = "ИИ регулирует темп запросов, пауза ${pacing / 1000} сек."
+                            delay(pacing)
+                        }
+                        if (!pageLoaded) delay(2000)
                         val pageText = suspendCancellableCoroutine<String> { continuation ->
                             webView.evaluateJavascript("(function(){return document.body ? document.body.innerText : '';})()") { value ->
                                 if (continuation.isActive) {
@@ -137,24 +146,27 @@ fun ExperimentScreen(onBack: () -> Unit) {
                         }
                         val charge = when {
                             resource.chargePercent <= 10 -> "CRITICAL battery ${resource.chargePercent}%, conserve aggressively"
-                            resource.chargePercent <= 25 -> "LOW battery ${resource.chargePercent}%, avoid optional requests"
+                            resource.chargePercent <= 25 -> "LOW battery ${resource.chargePercent}%, conserve"
                             else -> "Battery ${resource.chargePercent}%"
                         }
-                        val resourceStatus = "$charge; spent ${resource.spentTokens}; remaining ${resource.remainingTokens} of ${resource.budgetTokens} experiment tokens. This is a local experiment budget, not provider quota."
+                        val resourceStatus = "$charge; today's steps ${resource.stepsToday}; today's tokens ${resource.dailyInputTokens + resource.dailyOutputTokens}; last-minute requests ${resource.requestsLastMinute}; local safety cap 8 requests/minute; provider RPM/TPM/RPD quotas are not exposed by this endpoint and are unknown."
+                        meter.markRequest()
                         val decision = ExperimentAgent.decide(apiKey, currentUrl, pageText, log, resourceStatus)
                         meter.record(decision.inputTokens, decision.outputTokens)
+                        meter.recordStep()
                         resource = meter.snapshot()
                         val observation = decision.observation.ifBlank { "Наблюдение не добавлено." }
-                        addLog("ШАГ ${turns + 1} · $currentUrl\n$observation\nРасход запроса: вход ${decision.inputTokens}, выход ${decision.outputTokens} токенов.")
+                        addLog("ШАГ ДНЯ ${resource.stepsToday} · $currentUrl\n$observation\nМодель: ${decision.modelVersion} · токены: вход ${decision.inputTokens}, выход ${decision.outputTokens}.")
                         when (decision.action) {
                             "open_url" -> {
                                 val target = decision.url.trim()
                                 if (target.startsWith("https://") || target.startsWith("http://")) {
                                     pageLoaded = false
                                     currentUrl = target
+                                    prefs.edit().putString("current_url", target).apply()
                                     webView.post { webView.loadUrl(target) }
                                     status = "ИИ открыл страницу: $target"
-                                    delay(4500)
+                                    delay(3500)
                                 } else addLog("Система отклонила адрес: разрешены только HTTP(S).")
                             }
                             "save_note" -> {
@@ -162,25 +174,29 @@ fun ExperimentScreen(onBack: () -> Unit) {
                                     prefs.edit().putString("note:$currentUrl", decision.note).apply()
                                     addLog("ПРИВАТНАЯ ЗАМЕТКА: ${decision.note}")
                                 }
-                                delay(1200)
+                                delay(1000)
                             }
                             "command" -> executeCommand(decision.command, observation)
                             else -> {
-                                addLog("ИИ завершил текущий цикл исследования.")
-                                status = "ИИ завершил исследование. Нажми «Продолжить» для нового цикла."
+                                addLog("ИИ решил сделать паузу после текущего этапа.")
+                                status = "ИИ завершил текущую сессию. Можно продолжить позже."
+                                prefs.edit().putBoolean("auto_resume", false).apply()
                                 running = false
                             }
                         }
-                        turns++
                     } catch (error: Exception) {
-                        status = "Ошибка агента: ${error.message ?: "неизвестная ошибка"}"
-                        addLog(status)
-                        running = false
+                        if (error is ApiRequestException && (error.httpCode == 429 || error.httpCode == 503)) {
+                            val wait = ((error.retryAfterSeconds ?: 30L).coerceIn(10L, 300L)) * 1000L
+                            status = "API временно ограничил запросы. ИИ ждёт ${wait / 1000} сек. и повторит."
+                            addLog("ОГРАНИЧЕНИЕ API · $status")
+                            delay(wait)
+                        } else {
+                            status = "Ошибка агента: ${error.message ?: "неизвестная ошибка"}"
+                            addLog(status)
+                            prefs.edit().putBoolean("auto_resume", false).apply()
+                            running = false
+                        }
                     }
-                }
-                if (turns >= 30) {
-                    status = "Достигнут предел 30 шагов за запуск."
-                    running = false
                 }
             }
         }
@@ -188,7 +204,6 @@ fun ExperimentScreen(onBack: () -> Unit) {
 
     DisposableEffect(webView) {
         onDispose {
-            running = false
             webView.stopLoading()
             webView.destroy()
         }
@@ -197,34 +212,35 @@ fun ExperimentScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("ЭКСПЕРИМЕНТ · V0.2", style = MaterialTheme.typography.titleMedium)
+            Text("ЭКСПЕРИМЕНТ · V0.3", style = MaterialTheme.typography.titleMedium)
         }
         Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Заряд ноутбука", style = MaterialTheme.typography.titleMedium)
-                    Text("${resource.chargePercent}%", style = MaterialTheme.typography.titleMedium)
+                    Text("Виртуальный заряд на сегодня")
+                    Text("${resource.chargePercent}%")
                 }
                 LinearProgressIndicator(progress = { resource.chargePercent / 100f }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                Text("Потрачено: ${resource.spentTokens} · вход ${resource.inputTokens} / выход ${resource.outputTokens} токенов")
-                Text("Осталось: ${resource.remainingTokens} из ${resource.budgetTokens} токенов")
-                Text("Внутренний бюджет эксперимента; это не квота провайдера.", style = MaterialTheme.typography.labelSmall)
+                Text("Токены сегодня: ${resource.dailyInputTokens + resource.dailyOutputTokens} / ${resource.budgetTokens}")
+                Text("Всего за эксперимент: ${resource.inputTokens + resource.outputTokens}")
+                Text("Шаги сегодня: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8")
+                Text("Модель: ${GeminiApi.MODEL_ID}")
+                Text("Квоты Google RPM / TPM / RPD: не раскрыты API; локальный темп регулируется отдельно.", style = MaterialTheme.typography.labelSmall)
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Начальное задание: исследуй открытые страницы, фиксируй наблюдения и проверяй источники. Не делай выводов заранее.")
+        Text("ИИ самостоятельно исследует публичные страницы, сравнивает источники и сохраняет приватные заметки.")
         Spacer(Modifier.height(8.dp))
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(140.dp))
+        AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(120.dp))
         Spacer(Modifier.height(8.dp))
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { running = true }, enabled = !running && !apiKey.isNullOrBlank() && resource.remainingTokens > 0L && sleepUntil == 0L) {
-                Text(if (log.isBlank()) "Начать эксперимент" else "Продолжить")
-            }
-            OutlinedButton(onClick = { running = false }, enabled = running) { Text("Остановить") }
+            Button(onClick = { prefs.edit().putBoolean("auto_resume", true).apply(); running = true },
+                enabled = !running && !apiKey.isNullOrBlank() && sleepUntil == 0L) { Text("Запустить / продолжить") }
+            OutlinedButton(onClick = { prefs.edit().putBoolean("auto_resume", false).apply(); running = false },
+                enabled = running) { Text("Остановить") }
         }
         if (apiKey.isNullOrBlank()) Text("Нет API-ключа Gemini.", color = MaterialTheme.colorScheme.error)
         Text("Журнал действий ИИ", style = MaterialTheme.typography.titleMedium)
@@ -243,10 +259,7 @@ private fun parseWakeTime(command: String): Long? {
     if ((lower.contains("вечера") || lower.contains("вечером")) && hour in 1..11) hour += 12
     if (lower.contains("утра") && hour == 12) hour = 0
     return Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, hour)
-        set(Calendar.MINUTE, minute)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
+        set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
     }.timeInMillis
 }
