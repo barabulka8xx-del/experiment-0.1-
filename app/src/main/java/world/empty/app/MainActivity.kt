@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onMaxSend = {
                                 val next = state.maxMessages + "${state.sender} · ${state.draft.trim()}"
-                                prefs.edit().putString("max_messages", org.json.JSONArray(next).toString()).apply()
+                                prefs.edit().putString("max_messages", org.json.JSONArray(next).toString()).putString("current_app", "MAX").apply()
                                 store.change { it.copy(maxMessages = next, draft = "") }
                             },
                             onKey = { v -> store.change { it.copy(apiKey = v) } },
@@ -511,6 +511,18 @@ private fun PcObserver(experimentId: String) {
     var url by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
     var pageTitle by remember { mutableStateOf("Публичная страница") }
     var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
+    var currentApp by remember { mutableStateOf(prefs.getString("current_app", "browser") ?: "browser") }
+    var maxMessages by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(experimentId) {
+        while (true) {
+            currentApp = prefs.getString("current_app", "browser") ?: "browser"
+            maxMessages = try {
+                val arr = org.json.JSONArray(prefs.getString("max_messages", "[]"))
+                (0 until arr.length()).map { arr.optString(it) }
+            } catch (_: Exception) { emptyList() }
+            kotlinx.coroutines.delay(1500)
+        }
+    }
     val commands = prefs.getString("log", "").orEmpty().lineSequence()
         .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/help") }
         .toList().takeLast(4)
@@ -523,7 +535,7 @@ private fun PcObserver(experimentId: String) {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, address: String) {
                     url = address; pageTitle = view.title ?: address
-                    prefs.edit().putString("current_url", address).apply()
+                    prefs.edit().putString("current_url", address).putString("current_app", "browser").apply()
                 }
             }
             loadUrl(url)
@@ -537,9 +549,17 @@ private fun PcObserver(experimentId: String) {
         }
         CardBox(Modifier.weight(1f).fillMaxWidth()) {
             Text("ЭКРАН МОНИТОРА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            Text(pageTitle, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-            AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
-            Text("URL: $url", color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+            if (currentApp == "MAX") {
+                Text("MAX · МЕССЕНДЖЕР", maxLines = 1, style = MaterialTheme.typography.titleSmall, color = EwAmber)
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(maxMessages) { line -> CardBox { Text(line) } }
+                }
+                Text("Локальное приложение виртуального компьютера · входящие доступны той же модели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+            } else {
+                Text(pageTitle, maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
+                Text("URL: $url", color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+            }
         }
         if (commands.isNotEmpty()) {
             CardBox {
