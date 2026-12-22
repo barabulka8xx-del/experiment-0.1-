@@ -18,7 +18,7 @@ fun ProfileScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val linux = remember { LinuxEnvironment(context) }
     val scope = rememberCoroutineScope()
-    var output by remember { mutableStateOf("Проверка Linux-инструментов…") }
+    var output by remember { mutableStateOf(linux.readinessReport()) }
     var busy by remember { mutableStateOf(false) }
     var installed by remember { mutableStateOf(linux.installedPackages()) }
     val catalog = listOf(
@@ -38,6 +38,7 @@ fun ProfileScreen(onBack: () -> Unit) {
         Text("Профиль", style = MaterialTheme.typography.headlineMedium)
         Text("Linux-инструменты и дополнительные материалы", style = MaterialTheme.typography.titleMedium)
         Text(if (linux.isInstalled()) "Базовая Debian arm64 установлена" else "Linux ещё не установлена")
+        Text(linux.readinessReport(), style = MaterialTheme.typography.bodySmall)
         Text("Каталог устанавливается только по выбору пользователя. Пропуск необязательных пакетов не блокирует эксперимент.")
         Spacer(Modifier.height(12.dp))
         catalog.forEach { (pkg, description) ->
@@ -63,7 +64,7 @@ fun ProfileScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Text(output, style = MaterialTheme.typography.bodySmall)
-        Text("Размеры пакетов зависят от репозитория и зависимостей. Перед установкой проверяется квота EMPTY WORLD 35 ГБ.")
+        Text("Размер загрузки и место после установки зависят от зависимостей; APT сообщает фактический расчёт при установке. Проверяется квота EMPTY WORLD 35 ГБ.")
     }
 }
 
