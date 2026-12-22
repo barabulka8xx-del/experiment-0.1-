@@ -432,6 +432,10 @@ private fun PcObserver() {
     var url by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
     var pageTitle by remember { mutableStateOf("Публичная страница") }
     var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
+    val commands = prefs.getString("log", "").orEmpty().lineSequence()
+        .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/help") }
+        .takeLast(4).toList()
+    LaunchedEffect(url) { note = prefs.getString("note:$url", "") ?: "" }
     val webView = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
@@ -457,6 +461,12 @@ private fun PcObserver() {
             Text(pageTitle, maxLines = 1, style = MaterialTheme.typography.titleSmall)
             AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
             Text("URL: $url", color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+        }
+        if (commands.isNotEmpty()) {
+            CardBox {
+                Text("КОМАНДЫ АГЕНТА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                commands.forEach { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall) }
+            }
         }
         if (note.isNotBlank()) {
             CardBox {
@@ -594,4 +604,4 @@ private fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnSc
     }
 }
 
-private fun formatGiB(bytes: Long): String = String.format(java.util.Locale.US, "%.2f", bytes.toDouble() / (1024.0 * 1024.0 * 1024.0))
+private fun formatGiB(bytes: Long): String = String.format(java.util.Locale.US, "%.2f", bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)).replace(".", ",")
