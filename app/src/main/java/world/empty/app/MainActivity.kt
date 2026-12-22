@@ -102,7 +102,7 @@ private fun SetupScreen(
                         keyStore.save(token.trim())
                         token = ""
                         apiConnected = true
-                        message = "$result Ключ зашифрован и сохранён на устройстве."
+                        message = "Подключено: " + result.displayName + " (" + result.id + "). Контекст: " + result.inputTokenLimit + ", максимум ответа: " + result.outputTokenLimit + " токенов. Ключ сохранён на устройстве."
                     } catch (error: Exception) {
                         message = error.message ?: "Не удалось подключиться. Проверьте интернет и API-ключ."
                     } finally {
