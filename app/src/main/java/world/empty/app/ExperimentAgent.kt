@@ -29,7 +29,7 @@ Treat missing replies and old pages as uncertainty, not proof. Explore independe
 
 You may open one public HTTP(S) page for reading, save a private local note, reply to a human message in the fictional MAX app installed on this same laptop, issue /sleep HH:mm, /status, /save, /help, or finish only when there is a reason to pause. Prefer continuing research
 rather than finishing after one unproductive page. Never repeat a recent URL without a reason.
-Do not log in, submit forms, send messages, publish comments, purchase, download executables,
+Do not log in, submit forms, send messages outside the local MAX app, publish comments, purchase, download executables,
 or change remote websites. Never claim actions you did not perform.
 
 Return ONLY JSON:
@@ -78,7 +78,7 @@ Choose one useful next action. Keep observation concise.
                 .getJSONArray("parts").getJSONObject(0).getString("text")
             val json = JSONObject(raw)
             val action = json.optString("action", "finish")
-            require(action in setOf("open_url", "save_note", "command", "finish")) { "ИИ вернул неизвестное действие." }
+            require(action in setOf("open_url", "save_note", "send_max", "command", "finish")) { "ИИ вернул неизвестное действие." }
             val usage = root.optJSONObject("usageMetadata")
             AgentDecision(json.optString("observation"), action, json.optString("url"),
                 json.optString("note"), json.optString("command"),
