@@ -25,6 +25,11 @@ fun ExperimentScreen(onBack: () -> Unit) {
     val apiKey = remember { ApiKeyStore(context).read() }
     val prefs = remember { context.getSharedPreferences("empty_world_experiment", Context.MODE_PRIVATE) }
     val meter = remember { ResourceMeter(context) }
+    val modelPrefs = remember { context.getSharedPreferences("empty_world_model_info", Context.MODE_PRIVATE) }
+    val modelName = modelPrefs.getString("display_name", "Gemini 3.5 Flash") ?: "Gemini 3.5 Flash"
+    val modelId = modelPrefs.getString("id", GeminiApi.MODEL_ID) ?: GeminiApi.MODEL_ID
+    val modelInputLimit = modelPrefs.getLong("input_limit", 0L)
+    val modelOutputLimit = modelPrefs.getLong("output_limit", 0L)
     var resource by remember { mutableStateOf(meter.snapshot()) }
     var running by remember { mutableStateOf(false) }
     var pageLoaded by remember { mutableStateOf(false) }
@@ -230,7 +235,8 @@ fun ExperimentScreen(onBack: () -> Unit) {
                 Text("Токены сегодня: ${resource.dailyInputTokens + resource.dailyOutputTokens} / ${resource.budgetTokens}")
                 Text("Всего за эксперимент: ${resource.inputTokens + resource.outputTokens}")
                 Text("Шаги сегодня: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8")
-                Text("Модель: ${GeminiApi.MODEL_ID}")
+                Text("Модель: $modelName ($modelId)")
+                Text("Контекст модели: $modelInputLimit · максимум ответа: $modelOutputLimit токенов")
                 Text("Квоты Google RPM / TPM / RPD: не раскрыты API; локальный темп регулируется отдельно.", style = MaterialTheme.typography.labelSmall)
             }
         }
