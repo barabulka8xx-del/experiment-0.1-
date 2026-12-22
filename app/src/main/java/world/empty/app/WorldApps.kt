@@ -39,6 +39,15 @@ fun ProfileScreen(onBack: () -> Unit) {
         Text("Linux-инструменты и дополнительные материалы", style = MaterialTheme.typography.titleMedium)
         Text(if (linux.isInstalled()) "Базовая Debian arm64 установлена" else "Linux ещё не установлена")
         Text(linux.readinessReport(), style = MaterialTheme.typography.bodySmall)
+        Button(enabled = linux.isInstalled() && !busy, onClick = {
+            scope.launch {
+                busy = true
+                output = "Обновление Linux…"
+                try { output = linux.updatePackages(); installed = linux.installedPackages() }
+                catch (e: Exception) { output = "Ошибка обновления: " + (e.message ?: "неизвестная ошибка") }
+                finally { busy = false }
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Обновить Linux") }
         Text("Каталог устанавливается только по выбору пользователя. Пропуск необязательных пакетов не блокирует эксперимент.")
         Spacer(Modifier.height(12.dp))
         catalog.forEach { (pkg, description) ->
@@ -48,17 +57,35 @@ fun ProfileScreen(onBack: () -> Unit) {
                     Text(description, style = MaterialTheme.typography.bodySmall)
                     Text(if (pkg in installed) "Установлено" else "Не установлено", style = MaterialTheme.typography.labelSmall)
                 }
-                Button(enabled = linux.isInstalled() && pkg !in installed && !busy, onClick = {
-                    scope.launch {
-                        busy = true
-                        output = "Установка $pkg…"
-                        try {
-                            output = linux.installPackages(listOf(pkg))
-                            installed = linux.installedPackages()
-                        } catch (e: Exception) { output = "Ошибка: ${e.message}" }
-                        finally { busy = false }
+                if (pkg in installed) {
+                    if (pkg in setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential", "nodejs", "npm", "htop", "unzip")) {
+                        OutlinedButton(enabled = !busy, onClick = {
+                            scope.launch {
+                                busy = true
+                                output = "Удаление $pkg…"
+                                try {
+                                    output = linux.removePackages(listOf(pkg))
+                                    installed = linux.installedPackages()
+                                } catch (e: Exception) { output = "Ошибка удаления: " + (e.message ?: "неизвестная ошибка") }
+                                finally { busy = false }
+                            }
+                        }) { Text("Удалить") }
+                    } else {
+                        Text("Установлено", style = MaterialTheme.typography.labelSmall)
                     }
-                }) { Text(if (pkg in installed) "Есть" else "Установить") }
+                } else {
+                    Button(enabled = linux.isInstalled() && !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            output = "Установка $pkg…"
+                            try {
+                                output = linux.installPackages(listOf(pkg))
+                                installed = linux.installedPackages()
+                            } catch (e: Exception) { output = "Ошибка: " + (e.message ?: "неизвестная ошибка") }
+                            finally { busy = false }
+                        }
+                    }) { Text("Установить") }
+                }
             }
             Divider()
         }
