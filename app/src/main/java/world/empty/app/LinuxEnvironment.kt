@@ -119,5 +119,52 @@ class LinuxEnvironment(private val context: Context) {
         (output + if (finished != 0) "\n[exit code: $finished]" else "").takeLast(24000)
     }
 
+    fun installedPackages(): Set<String> {
+        val status = File(root, "var/lib/dpkg/status")
+        if (!status.isFile) return emptySet()
+        val text = try { status.readText() } catch (_: Exception) { return emptySet() }
+        return text.split("\\n\\n").mapNotNull { stanza ->
+            val name = Regex("(?m)^Package: (.+)$").find(stanza)?.groupValues?.get(1)
+            val state = Regex("(?m)^Status: (.+)$").find(stanza)?.groupValues?.get(1)
+            if (name != null && state?.endsWith(" installed") == true) name else null
+        }.toSet()
+    }
+
+    suspend fun installPackages(packages: List<String>): String {
+        require(isInstalled()) { "Сначала установите базовую Debian-среду." }
+        val allowed = setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential",
+            "nodejs", "npm", "htop", "unzip", "zip", "procps", "less", "file",
+            "iproute2", "iputils-ping", "dnsutils", "curl", "wget", "ca-certificates")
+        require(packages.isNotEmpty() && packages.all { it in allowed }) { "В каталоге есть неизвестный пакет." }
+        check(quota.canAllocate(512L * 1024 * 1024)) {
+            "Недостаточно свободного места в квоте EMPTY WORLD 35 ГБ для безопасной установки пакетов."
+        }
+        val names = packages.distinct().joinToString(" ")
+        val result = run("apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $names")
+        check(quota.canAllocate(0L)) { "После установки превышена квота EMPTY WORLD 35 ГБ." }
+        return result
+    }
+
+    fun readinessReport(): String {
+        val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "неизвестно"
+        val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val info = android.app.ActivityManager.MemoryInfo()
+        memory.getMemoryInfo(info)
+        val free = context.filesDir.usableSpace
+        val installed = isInstalled()
+        val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val online = network.activeNetwork != null
+        return buildString {
+            appendLine("Linux: ${if (installed) "установлена" else "не установлена"}")
+            appendLine("Архитектура устройства: $arch")
+            appendLine("Доступная RAM: ${info.availMem / (1024 * 1024)} МБ")
+            appendLine("Свободное место раздела приложения: ${free / (1024 * 1024)} МБ")
+            appendLine("Сеть: ${if (online) "подключена" else "нет активного подключения"}")
+            appendLine("Фактический размер Debian: ${storageBytes() / (1024 * 1024)} МБ")
+            appendLine(if (installed && arch.contains("arm64") && online) "Можно запускать эксперимент (проверка базовой готовности)." else "Нужно исправить: проверьте Linux, ARM64 и подключение к сети.")
+            appendLine("Примечание: это Linux userspace поверх ядра Android, не отдельная виртуальная машина.")
+        }
+    }
+
     fun storageBytes(): Long = if (root.exists()) root.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
 }
