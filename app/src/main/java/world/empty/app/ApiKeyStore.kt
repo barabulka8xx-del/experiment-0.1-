@@ -16,9 +16,10 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class ApiKeyStore(context: Context) {
-    private val prefs = context.getSharedPreferences("empty_world_secure_api", Context.MODE_PRIVATE)
-    private val alias = "empty_world_api_key_v1"
+class ApiKeyStore(context: Context, namespace: String = "default") {
+    private val safeNamespace = namespace.replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
+    private val prefs = context.getSharedPreferences("empty_world_secure_api_$safeNamespace", Context.MODE_PRIVATE)
+    private val alias = "empty_world_api_$safeNamespace"
     fun hasKey() = prefs.contains("ciphertext") && prefs.contains("iv")
     fun save(apiKey: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
