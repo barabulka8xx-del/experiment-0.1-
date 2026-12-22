@@ -80,6 +80,9 @@ private fun SetupScreen(
 ) {
     val context = LocalContext.current
     val keyStore = remember { ApiKeyStore(context) }
+    val linux = remember { LinuxEnvironment(context) }
+    val readiness = linux.readinessReport()
+    val canStart = readiness.contains("Можно запускать")
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf("") }
     var message by remember {
@@ -153,7 +156,11 @@ private fun SetupScreen(
         Spacer(Modifier.height(8.dp))
         Text(message, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onStartExperiment, enabled = apiConnected, modifier = Modifier.fillMaxWidth()) {
+        if (!canStart) {
+            Text("Перед запуском установите базовую Linux-среду и подключите интернет.\n$readiness",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Button(onClick = onStartExperiment, enabled = apiConnected && canStart, modifier = Modifier.fillMaxWidth()) {
             Text("Начать эксперимент")
         }
         Spacer(Modifier.height(8.dp))
