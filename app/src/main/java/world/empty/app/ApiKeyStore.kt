@@ -50,7 +50,7 @@ data class GeminiModelInfo(val id: String, val displayName: String, val inputTok
                            val outputTokenLimit: Long, val version: String)
 
 object GeminiApi {
-    const val MODEL_ID = "gemini-3.5-flash-lite"
+    const val MODEL_ID = "gemini-3.5-flash"
     suspend fun validate(apiKey: String): GeminiModelInfo = withContext(Dispatchers.IO) {
         require(apiKey.isNotBlank()) { "Введите API-ключ." }
         val key = URLEncoder.encode(apiKey.trim(), "UTF-8")
@@ -73,7 +73,7 @@ object GeminiApi {
                     (0 until methods.length()).any { methods.optString(it) == "generateContent" }) { found = m; break }
             }
             val m = found ?: throw IllegalStateException("API-ключ принят, но модель $MODEL_ID не доступна этому проекту.")
-            GeminiModelInfo(MODEL_ID, m.optString("displayName", "Gemini 3.5 Flash-Lite"),
+            GeminiModelInfo(MODEL_ID, m.optString("displayName", "Gemini 3.5 Flash"),
                 m.optLong("inputTokenLimit", 0L), m.optLong("outputTokenLimit", 0L), m.optString("version", "unknown"))
         } finally { c.disconnect() }
     }
