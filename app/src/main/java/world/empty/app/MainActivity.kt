@@ -594,12 +594,13 @@ private fun PcObserver(experimentId: String) {
 
 @Composable
 private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, apiConnected: Boolean) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
             FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.messages.isEmpty()) item { Text("Переписка пока пуста.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
             items(state.messages) { line -> CardBox { Text(line) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -613,7 +614,7 @@ private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Stri
 
 @Composable
 private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         Text("MAX · СИМУЛЯЦИЯ", color = EwAmber, style = MaterialTheme.typography.labelLarge)
         Text("Приложение MAX установлено на компьютере ИИ. Сообщения видит та же модель, которая управляет компьютером.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
         Text("Все аккаунты и сообщения вымышлены. Локальная симуляция.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
@@ -622,6 +623,7 @@ private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Strin
             FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            if (state.maxMessages.isEmpty()) item { Text("Входящих сообщений пока нет. Это локальный мессенджер компьютера ИИ.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
             items(state.maxMessages) { line -> CardBox { Text(line) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
