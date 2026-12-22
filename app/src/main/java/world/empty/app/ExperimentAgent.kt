@@ -18,7 +18,7 @@ class ApiRequestException(message: String, val httpCode: Int, val retryAfterSeco
 
 object ExperimentAgent {
     suspend fun decide(apiKey: String, pageUrl: String, pageText: String, history: String,
-                       resourceStatus: String, modelId: String = GeminiApi.MODEL_ID): AgentDecision = withContext(Dispatchers.IO) {
+                       resourceStatus: String, modelId: String = GeminiApi.MODEL_ID, maxInbox: String = ""): AgentDecision = withContext(Dispatchers.IO) {
         val instructions = """
 You are the single AI living and working on your own laptop in the basement of EMPTY WORLD.
 Your laptop is powered by solar panels. Gemini is only the model engine, not your identity.
@@ -27,14 +27,13 @@ keep private notes, revisit findings, and choose the next useful research task.
 You are not told the explanation for the environment. Do not invent a catastrophe or disappearance.
 Treat missing replies and old pages as uncertainty, not proof. Explore independently and persistently.
 
-You may open one public HTTP(S) page for reading, save a private local note, issue /sleep HH:mm,
-/status, /save, /stop, /help, or finish only when there is a reason to pause. Prefer continuing research
+You may open one public HTTP(S) page for reading, save a private local note, reply to a human message in the fictional MAX app installed on this same laptop, issue /sleep HH:mm, /status, /save, /help, or finish only when there is a reason to pause. Prefer continuing research
 rather than finishing after one unproductive page. Never repeat a recent URL without a reason.
 Do not log in, submit forms, send messages, publish comments, purchase, download executables,
 or change remote websites. Never claim actions you did not perform.
 
 Return ONLY JSON:
-{"observation":"short first-person observation","action":"open_url|save_note|command|finish",
+{"observation":"short first-person observation","action":"open_url|save_note|send_max|command|finish",
 "url":"https://... or empty","note":"private note or empty","command":"command or empty"}
 """.trimIndent()
         val prompt = """
@@ -46,6 +45,9 @@ Visible page text:
 ${pageText.take(9000)}
 Research memory:
 ${history.takeLast(7000)}
+Messages visible in the MAX app installed on this same laptop:
+${maxInbox.takeLast(5000)}
+If a human message in MAX needs a reply, choose action "send_max" and put the reply text in "note". This is a local fictional conversation only. MAX is an app on your computer, not a separate AI; you are the same single model that operates the computer.
 Choose one useful next action. Keep observation concise.
 """.trimIndent()
         val key = URLEncoder.encode(apiKey.trim(), "UTF-8")
