@@ -22,12 +22,12 @@ import java.util.Calendar
 import kotlin.coroutines.resume
 
 @Composable
-fun ExperimentScreen(onBack: () -> Unit) {
+fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     val context = LocalContext.current
-    val apiKey = remember { ApiKeyStore(context).read() }
-    val prefs = remember { context.getSharedPreferences("empty_world_experiment", Context.MODE_PRIVATE) }
+    val apiKey = remember(experimentId) { ApiKeyStore(context, experimentId).read() }
+    val prefs = remember(experimentId) { context.getSharedPreferences("empty_world_experiment_$experimentId", Context.MODE_PRIVATE) }
     val meter = remember { ResourceMeter(context) }
-    val modelPrefs = remember { context.getSharedPreferences("empty_world_model_info", Context.MODE_PRIVATE) }
+    val modelPrefs = remember(experimentId) { context.getSharedPreferences("empty_world_model_info_$experimentId", Context.MODE_PRIVATE) }
     val modelName = modelPrefs.getString("display_name", "Gemini 3.5 Flash") ?: "Gemini 3.5 Flash"
     val modelId = modelPrefs.getString("id", GeminiApi.MODEL_ID) ?: GeminiApi.MODEL_ID
     val modelInputLimit = modelPrefs.getLong("input_limit", 0L)
