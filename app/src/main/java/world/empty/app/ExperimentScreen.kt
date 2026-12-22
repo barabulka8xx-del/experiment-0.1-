@@ -5,6 +5,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -238,15 +240,15 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF0A0C0F)).statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("ЭКСПЕРИМЕНТ · V0.48", style = MaterialTheme.typography.titleMedium)
+            Text("КОМПЬЮТЕР ИИ · V0.58", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelMedium)
         }
         Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp)) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Виртуальный заряд на сегодня")
                     Text("${resource.chargePercent}%")
@@ -263,7 +265,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text("ИИ самостоятельно исследует публичные страницы, сравнивает источники и сохраняет приватные заметки.")
         Spacer(Modifier.height(8.dp))
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(120.dp))
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) { AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(170.dp).padding(8.dp)) }
         Spacer(Modifier.height(8.dp))
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,8 +276,8 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         }
         if (apiKey.isNullOrBlank()) Text("Нет API-ключа Gemini.", color = MaterialTheme.colorScheme.error)
         Text("Журнал действий ИИ", style = MaterialTheme.typography.titleMedium)
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Text(log.ifBlank { "Пока записей нет." }, style = MaterialTheme.typography.bodySmall)
+        Card(Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) { Text(log.ifBlank { "Пока записей нет." }, color = EmptyWorldPalette.muted, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
         }
     }
 }
