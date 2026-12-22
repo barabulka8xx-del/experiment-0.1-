@@ -46,7 +46,7 @@ The agent is not told the explanation for the environment and must not treat mis
 
 Automatic continuation works while the experiment screen/process is active. The app stores its intent and state and resumes when the user opens the experiment again. This is not a promise of an always-running background agent: Android may stop the process, and force-stop prevents automatic restart. A dedicated foreground service or scheduled WorkManager design is a separate future task and must follow Android background-execution rules.
 
-## Local Linux environment (v0.4)\n\n- The app builds a native Android arm64 PRoot engine from pinned PRoot/talloc sources in GitHub Actions; native libraries are packaged into the APK.\n- On first use, the phone downloads the Debian stable arm64 root filesystem into the app-private EMPTY WORLD directory and extracts it locally.\n- Commands are executed by Debian `/bin/sh` through PRoot on the phone CPU, using the Android host kernel. This is a rootless Linux userspace, not a VM and not a separate Linux kernel.\n- The current screen is a command runner (one command per execution), not yet a fully interactive PTY terminal or graphical desktop.\n- Linux rootfs download requires internet; extracted filesystem and files remain in app-private phone storage. The installer checks the shared 35 GiB quota before/during download.\n- The rootfs is a minimal Debian base. Additional tools can be installed later with `apt`; package installation has not yet been runtime-tested on a physical phone.\n\n## Platform and storage
+## Local Linux environment (v0.4)\n\n- The app builds a native Android arm64 PRoot engine from pinned PRoot/talloc sources in GitHub Actions; native libraries are packaged into the APK.\n- On first use, the phone downloads the Debian stable arm64 root filesystem into the app-private EMPTY WORLD directory and extracts it locally.\n- Commands are executed by Debian `/bin/sh` through PRoot on the phone CPU, using the Android host kernel. This is a rootless Linux userspace, not a VM and not a separate Linux kernel.\n- The current screen is a command runner (one command per execution), not yet a fully interactive PTY terminal or graphical desktop.\n- Linux rootfs download requires internet; extracted filesystem and files remain in app-private phone storage. The installer checks the shared 35 GiB quota before/during download.\n- The rootfs is a minimal Debian base. The installer now offers three package profiles and an optional APT catalogue; package installation has not yet been runtime-tested on a physical phone.\n\n## Platform and storage
 
 Target device: Android, including Samsung Galaxy A34. EMPTY WORLD's 35 GiB storage allowance is an app-private quota, not extra physical storage. The real browser is Android System WebView. Private notes are local and are not posted to websites.
 
@@ -60,7 +60,7 @@ Target device: Android, including Samsung Galaxy A34. EMPTY WORLD's 35 GiB stora
 - [ ] Reliable background execution and scheduled wake-up.
 - [ ] Full persistent structured research memory.
 - [x] Local Debian arm64 rootfs installer and PRoot command runner (initial console; not a full desktop).
-- [ ] MAX simulator and virtual messenger.
+- [x] Initial local MAX simulator and virtual messenger prototypes (not full social/messaging systems).
 - [ ] Full 35 GiB quota enforcement for every downloaded/extracted file.
 
 ### V2 — outside V1 scope
