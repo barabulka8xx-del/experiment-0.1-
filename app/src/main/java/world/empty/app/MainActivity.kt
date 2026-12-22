@@ -234,7 +234,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onMaxSend = {
-                                val next = state.maxMessages + "Вы · ${state.draft.trim()}"
+                                val next = state.maxMessages + "Человек · ${state.draft.trim()}"
+                                prefs.edit().putString("max_messages", org.json.JSONArray(next).toString()).apply()
                                 store.change { it.copy(maxMessages = next, draft = "") }
                             },
                             onKey = { v -> store.change { it.copy(apiKey = v) } },
