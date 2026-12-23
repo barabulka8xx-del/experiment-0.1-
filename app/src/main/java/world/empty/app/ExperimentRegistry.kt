@@ -90,10 +90,10 @@ fun ExperimentHome(
         }
         HorizontalDivider(color = palette.border)
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp)) {
-            Text(if (activeTab) "Эксперименты" else "Настройки", style = MaterialTheme.typography.headlineMedium, color = palette.text)
+            Text(if (activeTab) "Эксперименты" else "Меню EMPTY WORLD", style = MaterialTheme.typography.headlineMedium, color = palette.text)
             Text(
                 if (activeTab) "Каждый эксперимент — отдельный компьютер, память и API-доступ одного ИИ."
-                else "Общие параметры приложения и защита данных.",
+                else "Быстрый доступ к настройкам выбранной среды, Linux, API и диагностике.",
                 color = palette.muted, style = MaterialTheme.typography.bodyMedium
             )
             Spacer(Modifier.height(22.dp))
@@ -160,10 +160,31 @@ fun ExperimentHome(
                 }
             } else {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HomeInfoCard("Безопасность API", "Ключи каждого эксперимента шифруются AES-GCM с ключом Android Keystore. Ключ не добавляется в контекст ИИ.")
-                    HomeInfoCard("Изоляция", "Linux, история, заметки, MAX, модель и учёт токенов разделены между экспериментами.")
-                    HomeInfoCard("Архитектура V1", "Один ИИ управляет своим виртуальным компьютером. Мультиагентность в этой версии не используется.")
-                    HomeInfoCard("Хранилище", "Квота EMPTY WORLD — 35 ГБ внутри памяти приложения, а не дополнительная память телефона.")
+                    HomeInfoCard("AI / API", "Ключ Gemini, динамический список моделей и проверка соединения находятся в меню выбранного эксперимента.")
+                    HomeInfoCard("Linux и инструменты", "Базовый комплект, дополнительные APT-пакеты и расчёт установки находятся в разделе Linux.")
+                    HomeInfoCard("Хранилище и система", "Квота 35 ГБ, свободное место телефона и диагностика доступны в отдельных разделах меню среды.")
+                    HomeInfoCard("Один ИИ · V1", "Компьютер, чат и MAX используют одну модель. Мультиагентность не входит в V1.")
+                    Text("ВЫБЕРИ ЭКСПЕРИМЕНТ, ЧТОБЫ ОТКРЫТЬ ЕГО МЕНЮ", color = palette.cyan, style = MaterialTheme.typography.labelSmall)
+                    if (experiments.isEmpty()) {
+                        Text("Сначала создай эксперимент во вкладке «Эксперименты».", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        experiments.forEach { item ->
+                            Surface(
+                                Modifier.fillMaxWidth().clickable { onSelect(item) },
+                                color = palette.elevated,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, palette.border)
+                            ) {
+                                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.name, color = palette.text, style = MaterialTheme.typography.titleSmall)
+                                        Text(item.modelId, color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("ОТКРЫТЬ МЕНЮ →", color = palette.cyan, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (message.isNotBlank()) {
@@ -184,7 +205,7 @@ fun ExperimentHome(
             NavigationBarItem(
                 selected = !activeTab, onClick = onSettings,
                 icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
-                label = { Text("Настройки") },
+                label = { Text("Меню") },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.cyan, selectedTextColor = palette.cyan,
                     indicatorColor = palette.elevated, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
             )
