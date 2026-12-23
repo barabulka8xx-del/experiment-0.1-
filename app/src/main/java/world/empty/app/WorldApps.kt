@@ -34,7 +34,14 @@ fun ProfileScreen(onBack: () -> Unit) {
         "nodejs" to "Node.js · среда JavaScript",
         "npm" to "npm · менеджер пакетов Node.js",
         "htop" to "htop · монитор процессов",
-        "unzip" to "unzip · распаковка ZIP"
+        "unzip" to "unzip · распаковка ZIP",
+        "zip" to "zip · создание ZIP",
+        "dnsutils" to "DNS · сетевые утилиты",
+        "iproute2" to "iproute2 · маршруты и интерфейсы",
+        "iputils-ping" to "ping · проверка доступности узлов",
+        "curl" to "curl · HTTP/HTTPS диагностика",
+        "wget" to "wget · загрузка файлов",
+        "procps" to "procps · процессы и системные сведения"
     )
     Column(
         Modifier.fillMaxSize().background(EmptyWorldPalette.background)
