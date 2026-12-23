@@ -18,7 +18,7 @@ The onboarding flow has three numbered screens:
 2. **Optional Linux tools and materials.** Shown after every newly installed base profile, including the extended profile. Packages include Python 3/pip, Git, Nano/Vim, C/C++ build tools, Node.js/npm, htop, zip/unzip, and network utilities. APT dry-run is available before confirming a package install. The user can skip optional materials.
 3. **Readiness diagnostics.** Shows installation state, ABI, available RAM, free device storage, measured rootfs size, installed packages, network state, and current quota accounting. The diagnostic can be skipped after the base environment is installed.
 
-The setup-complete flag prevents the onboarding gate from blocking later launches. On upgrade from 0.6, the three screens are shown once as a migration walkthrough; an already-installed Debian rootfs is reused. After completing that walkthrough, future launches skip it. Settings can reopen screens 1–3 without removing the installed Debian environment. The 250/500/1000 MB values are targets, not guaranteed measurements of the actual downloaded and installed sizes.
+The setup-complete flag prevents the onboarding gate from blocking later launches. On upgrade from any pre-0.69 release, the three screens are shown once as a migration walkthrough; an already-installed Debian rootfs is reused. After completing that walkthrough, future launches skip it. Settings can reopen screens 1–3 without removing the installed Debian environment. The 250/500/1000 MB values are targets, not guaranteed measurements of the actual downloaded and installed sizes.
 
 ## Gemini API and credentials
 
