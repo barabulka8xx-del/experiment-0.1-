@@ -196,6 +196,19 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg) } },
+                            onPreviewExtras = {
+                                val selected = state.extras.toList()
+                                if (selected.isNotEmpty()) scope.launch {
+                                    store.change { it.copy(extraBusy = true, extraMessage = "APT dry-run: рассчитываем зависимости и объём…") }
+                                    try {
+                                        val packagesToPreview = selected.flatMap { if (it == "nano") listOf("nano", "vim") else listOf(it) }
+                                        val result = linux.previewInstallPackages(packagesToPreview)
+                                        store.change { it.copy(extraBusy = false, extraMessage = "ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT\\n" + result.takeLast(2400)) }
+                                    } catch (e: Exception) {
+                                        store.change { it.copy(extraBusy = false, extraMessage = "Ошибка APT dry-run: " + (e.message ?: "неизвестно")) }
+                                    }
+                                }
+                            },
                             onInstallExtras = {
                                 val selected = state.extras.toList()
                                 if (selected.isEmpty()) store.change { it.copy(setupStep = 2, readiness = linux.readinessReport()) }
@@ -343,7 +356,7 @@ private val extraCatalog = listOf(
 @Composable
 private fun SetupWizard(
     state: UiState, onProfile: (String) -> Unit, onStep: (Int) -> Unit, onInstall: () -> Unit,
-    onToggleExtra: (String) -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
+    onToggleExtra: (String) -> Unit, onPreviewExtras: () -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
     onStart: () -> Unit, onRetry: () -> Unit, linuxInstalled: Boolean
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
@@ -403,6 +416,7 @@ private fun SetupWizard(
                 }
                 Text("Оценка выбранного объёма зависит от зависимостей APT; точный расчёт покажет установщик.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
                 if (state.extraMessage.isNotBlank()) Text(state.extraMessage, color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                OutlinedButton(onClick = onPreviewExtras, enabled = state.extras.isNotEmpty() && !state.extraBusy, modifier = Modifier.fillMaxWidth()) { Text("Рассчитать размер и зависимости · APT dry-run") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onStep(2); onRefresh() }, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text("Пропустить") }
                     Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Установить выбранное") }
