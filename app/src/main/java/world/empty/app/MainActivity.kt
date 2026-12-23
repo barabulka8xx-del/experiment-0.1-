@@ -228,7 +228,8 @@ class MainActivity : ComponentActivity() {
                             state = state,
                             usedBytes = budget.usedBytes(),
                             limitBytes = budget.limitBytes(),
-                            onTab = { tab -> if (tab == MainTab.EXPERIMENT) { activeExperimentId = ""; experiments = registry.all(); homeSettings = false } else store.change { it.copy(tab = tab) } },
+                            onTab = { tab -> store.change { it.copy(tab = tab) } },
+                            onExit = { activeExperimentId = ""; experiments = registry.all(); homeSettings = false },
                             onView = { view ->
                                 if (view == ExperimentView.MAX) {
                                     val savedMax = try {
@@ -430,7 +431,7 @@ private fun ProfileChoice(title:String,size:String,subtitle:String,selected:Bool
 
 @Composable
 private fun MainShell(
- experimentId:String,state:UiState,usedBytes:Long,limitBytes:Long,onTab:(MainTab)->Unit,onView:(ExperimentView)->Unit,
+ experimentId:String,state:UiState,usedBytes:Long,limitBytes:Long,onTab:(MainTab)->Unit,onExit:()->Unit,onView:(ExperimentView)->Unit,
  onDraft:(String)->Unit,onSender:(String)->Unit,onSend:()->Unit,onMaxSend:()->Unit,
  onKey:(String)->Unit,onVisible:(Boolean)->Unit,onModel:(String)->Unit,onCheckApi:()->Unit,
  onDeleteKey:()->Unit,apiConnected:Boolean,onRefreshReadiness:()->Unit,
@@ -438,13 +439,15 @@ private fun MainShell(
  readiness:String,onLaunchAgent:()->Unit,onRestartSetup:()->Unit
 ){
  Column(Modifier.fillMaxSize().background(EwBg).statusBarsPadding().navigationBarsPadding()){
-  Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
+  Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+   TextButton(onClick=onExit){Text("← Миры",color=EwMuted)}
    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-    Text("EMPTY WORLD",color=EwAmber,style=MaterialTheme.typography.titleLarge)
-    Text(if(state.tab==MainTab.EXPERIMENT)"ВИРТУАЛЬНЫЙ КОМПЬЮТЕР · ОДИН ИИ" else "КОНФИГУРАЦИЯ СИСТЕМЫ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+    Text("EMPTY WORLD",color=EwAmber,style=MaterialTheme.typography.titleMedium)
+    Text(if(state.tab==MainTab.EXPERIMENT)"ВИРТУАЛЬНЫЙ КОМПЬЮТЕР · V1" else "КОНФИГУРАЦИЯ СИСТЕМЫ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
    }
+   if(state.tab==MainTab.EXPERIMENT)TextButton(onClick=onLaunchAgent){Text("Цикл ИИ",color=EwAmber)}
    Surface(color=EwCard,shape=RoundedCornerShape(30.dp),border=androidx.compose.foundation.BorderStroke(1.dp,EwBorder)){
-    Text("0.6",Modifier.padding(horizontal=13.dp,vertical=7.dp),color=EwAmber,fontFamily=FontFamily.Monospace)
+    Text("0.6",Modifier.padding(horizontal=11.dp,vertical=7.dp),color=EwAmber,fontFamily=FontFamily.Monospace)
    }
   }
   HorizontalDivider(color=EwBorder)
