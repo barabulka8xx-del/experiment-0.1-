@@ -19,7 +19,7 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     private val marker = File(root, ".empty-world-installed")
     private val proot = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
     private val loader = File(context.applicationInfo.nativeLibraryDir, "libproot-loader.so")
-    private val quota = StorageBudget(File(context.filesDir, "empty-world"))
+    private val quota = StorageBudget(File(context.filesDir, "empty-world"), listOf(context.cacheDir))
 
     fun isInstalled(): Boolean = marker.isFile && File(root, "bin/sh").exists()
     fun engineAvailable(): Boolean = proot.canExecute() && loader.isFile
@@ -27,6 +27,7 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     suspend fun install(onProgress: (String) -> Unit = {}) = withContext(Dispatchers.IO) {
         check(engineAvailable()) { "В этой сборке отсутствует PRoot engine. Переустановите APK из GitHub Actions." }
         check(quota.canAllocate(220L * 1024 * 1024)) { "Недостаточно места в квоте EMPTY WORLD 35 ГБ." }
+        check(context.filesDir.usableSpace >= 250L * 1024 * 1024) { "Недостаточно реального свободного места в памяти телефона для установки Debian." }
         val parent = root.parentFile ?: error("Не удалось определить каталог Linux.")
         check(parent.mkdirs() || parent.isDirectory) { "Не удалось создать каталог Linux." }
         val archive = File(parent, "debian-rootfs.tar.gz")
