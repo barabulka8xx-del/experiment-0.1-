@@ -27,10 +27,14 @@ object ApiBroker {
     suspend fun generateGemini(apiKey: String, modelId: String, prompt: String, maxOutputTokens: Int = 2048): BrokerResult {
         val safeModel = modelId.trim().removePrefix("models/")
         require(safeModel.matches(Regex("[A-Za-z0-9._-]+"))) { "Некорректный идентификатор модели." }
+        // Keep the request on the common GenerateContent schema. Optional thinkingConfig
+        // and JSON MIME settings are not supported by every model returned by ListModels;
+        // sending them unconditionally caused HTTP 400 for otherwise valid Gemini models.
+        val jsonInstruction = "\nReturn exactly one valid JSON object. Do not wrap it in Markdown fences."
         val body = JSONObject()
-            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
-                .put("maxOutputTokens", maxOutputTokens).put("thinkingConfig", JSONObject().put("thinkingLevel", "HIGH")))
+            .put("contents", JSONArray().put(JSONObject().put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", prompt + jsonInstruction)))))
+            .put("generationConfig", JSONObject().put("maxOutputTokens", maxOutputTokens))
         return BrokerResult(requestGemini(apiKey, "/models/" + safeModel + ":generateContent", "POST", body), 200)
     }
 
