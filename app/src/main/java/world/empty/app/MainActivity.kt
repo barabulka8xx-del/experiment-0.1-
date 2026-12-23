@@ -469,7 +469,8 @@ private fun ProfileChoice(title: String, size: String, subtitle: String, selecte
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = if (selected) EwSelected else EwCard),
-        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF00E5FF) else EwBorder)
+        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF00E5FF) else EwBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 7.dp else 1.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -862,8 +863,18 @@ private fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnSc
     Card(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = EwCard),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, EwBorder)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+        Column(
+            Modifier.background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.045f), Color.Transparent, Color.Transparent)
+                ),
+                RoundedCornerShape(16.dp)
+            ).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+            content = content
+        )
     }
 }
 
