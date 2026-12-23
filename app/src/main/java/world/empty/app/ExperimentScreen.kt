@@ -1,7 +1,13 @@
 package world.empty.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
@@ -22,6 +28,47 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONArray
 import java.util.Calendar
 import kotlin.coroutines.resume
+
+@Composable
+internal fun rememberLocationAwareWebChromeClient(): WebChromeClient {
+    val context = LocalContext.current
+    var pendingOrigin by remember { mutableStateOf<String?>(null) }
+    var pendingCallback by remember { mutableStateOf<GeolocationPermissions.Callback?>(null) }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        pendingCallback?.invoke(pendingOrigin.orEmpty(), granted, false)
+        pendingCallback = null
+        pendingOrigin = null
+    }
+    return remember(context) {
+        object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String,
+                callback: GeolocationPermissions.Callback
+            ) {
+                val fineGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                val coarseGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                if (fineGranted || coarseGranted) {
+                    callback.invoke(origin, true, false)
+                } else {
+                    pendingOrigin = origin
+                    pendingCallback = callback
+                    locationLauncher.launch(arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
@@ -49,7 +96,8 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
-            webChromeClient = WebChromeClient()
+            settings.setGeolocationEnabled(true)
+            webChromeClient = rememberLocationAwareWebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     currentUrl = url
