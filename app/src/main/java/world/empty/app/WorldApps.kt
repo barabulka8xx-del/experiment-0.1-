@@ -113,7 +113,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                                     try {
                                         previewOutput = linux.previewInstallPackages(listOf(pkg))
                                         previewPackage = pkg
-                                        output = "APT DRY-RUN · $pkg\\n" + previewOutput
+                                        output = "APT DRY-RUN · $pkg\n" + previewOutput
                                     } catch (e: Exception) {
                                         previewPackage = ""
                                         output = "Ошибка APT dry-run: " + (e.message ?: "неизвестная ошибка")
