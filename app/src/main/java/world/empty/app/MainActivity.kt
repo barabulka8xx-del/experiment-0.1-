@@ -505,10 +505,6 @@ private fun TelemetryPanel(experimentId:String){
  val context=LocalContext.current
  val prefs=remember(experimentId){context.getSharedPreferences("empty_world_experiment_$experimentId",0)}
  val keyStore=remember(experimentId){ApiKeyStore(context,experimentId)}
- val modelPrefs=remember(experimentId){context.getSharedPreferences("empty_world_model_info_$experimentId",0)}
- val savedInputLimit=modelPrefs.getLong("input_limit",0L)
- val savedOutputLimit=modelPrefs.getLong("output_limit",0L)
- val savedModelName=modelPrefs.getString("display_name",state.selectedModel)?:state.selectedModel
  val meter=remember(experimentId){ResourceMeter(context,experimentId)}
  var snapshot by remember{mutableStateOf(meter.snapshot())}
  LaunchedEffect(experimentId){while(true){kotlinx.coroutines.delay(2500);snapshot=meter.snapshot()}}
@@ -675,6 +671,10 @@ private fun SettingsPanel(
 ){
  val context=LocalContext.current
  val keyStore=remember(experimentId){ApiKeyStore(context,experimentId)}
+ val modelPrefs=remember(experimentId){context.getSharedPreferences("empty_world_model_info_$experimentId",0)}
+ val savedInputLimit=modelPrefs.getLong("input_limit",0L)
+ val savedOutputLimit=modelPrefs.getLong("output_limit",0L)
+ val savedModelName=modelPrefs.getString("display_name",state.selectedModel)?:state.selectedModel
  val scope=rememberCoroutineScope()
  var modelOptions by remember(experimentId){mutableStateOf(emptyList<GeminiModelInfo>())}
  var modelMenu by remember{mutableStateOf(false)}
