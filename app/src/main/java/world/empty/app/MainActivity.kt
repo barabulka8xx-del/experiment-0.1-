@@ -637,7 +637,7 @@ private fun PcObserver(experimentId: String) {
         if (note.isNotBlank()) {
             CardBox {
                 Text("ЛОКАЛЬНАЯ АННОТАЦИЯ К URL · НЕ ОТПРАВЛЕНО", color = EwError, style = MaterialTheme.typography.labelSmall)
-                Text(note, color = EwError, style = MaterialTheme.typography.bodyMedium.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+                Text(note, color = EwError, style = MaterialTheme.typography.bodyMedium.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
                 Text("Не отправлена на сайт.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
