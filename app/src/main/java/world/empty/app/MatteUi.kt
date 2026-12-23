@@ -24,6 +24,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,11 +64,12 @@ fun MatteBackdrop(
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(Color(0x18C6A45A), Color(0x08000000), Color.Transparent),
+                        colors = listOf(Color(0x1CC6A45A), Color(0x09000000), Color.Transparent),
                         center = Offset(260f + drift * 420f, 90f + drift * 120f),
                         radius = 980f
                     )
                 )
+                .blur(72.dp)
         )
         Box(
             Modifier
