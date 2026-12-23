@@ -1,13 +1,16 @@
 package world.empty.app
 
 import android.content.Context
+import android.system.Os
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import java.io.BufferedInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
 class LinuxEnvironment(private val context: Context, experimentId: String = "default") {
@@ -22,67 +25,98 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     fun engineAvailable(): Boolean = proot.canExecute() && loader.isFile
 
     suspend fun install(onProgress: (String) -> Unit = {}) = withContext(Dispatchers.IO) {
-        check(engineAvailable()) { "В этой сборке отсутствует PRoot engine. Переустановите APK, собранный GitHub Actions." }
+        check(engineAvailable()) { "В этой сборке отсутствует PRoot engine. Переустановите APK из GitHub Actions." }
         check(quota.canAllocate(220L * 1024 * 1024)) { "Недостаточно места в квоте EMPTY WORLD 35 ГБ." }
-        root.parentFile?.mkdirs()
-        val archive = File(root.parentFile, "debian-rootfs.tar.gz")
-        val url = URL("https://github.com/debuerreotype/docker-debian-artifacts/raw/dist-arm64v8/stable/oci/blobs/rootfs.tar.gz")
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20000
-            readTimeout = 60000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "EMPTY-WORLD/0.4")
-        }
+        val parent = root.parentFile ?: error("Не удалось определить каталог Linux.")
+        check(parent.mkdirs() || parent.isDirectory) { "Не удалось создать каталог Linux." }
+        val archive = File(parent, "debian-rootfs.tar.gz")
+        val staging = File(parent, "debian-staging")
+        archive.delete()
+        staging.deleteRecursively()
         try {
-            connection.connect()
-            check(connection.responseCode in 200..299) { "Не удалось скачать Debian rootfs: HTTP ${connection.responseCode}" }
-            val expected = connection.contentLengthLong
-            connection.inputStream.use { input ->
-                archive.outputStream().buffered().use { output ->
-                    val buffer = ByteArray(128 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        check(quota.canAllocate(total + 220L * 1024 * 1024)) { "Загрузка остановлена: превышается лимит 35 ГБ." }
-                        output.write(buffer, 0, count)
-                        if (expected > 0) onProgress("Скачивание Debian: ${total / (1024 * 1024)} МБ из ${expected / (1024 * 1024)} МБ · ${(total * 100 / expected).coerceIn(0, 100)}%")
+            val url = URL("https://github.com/debuerreotype/docker-debian-artifacts/raw/dist-arm64v8/stable/oci/blobs/rootfs.tar.gz")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20000
+                readTimeout = 120000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "EMPTY-WORLD/0.58")
+            }
+            try {
+                connection.connect()
+                check(connection.responseCode in 200..299) {
+                    "Не удалось скачать Debian rootfs: HTTP ${connection.responseCode}"
+                }
+                val expected = connection.contentLengthLong
+                connection.inputStream.use { input ->
+                    archive.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            check(quota.canAllocate(0L)) {
+                                "Загрузка остановлена: превышена квота EMPTY WORLD 35 ГБ."
+                            }
+                            output.write(buffer, 0, count)
+                            if (expected > 0L) {
+                                onProgress("Скачивание Debian: ${total / 1048576} / ${expected / 1048576} МБ · ${(total * 100 / expected).coerceIn(0, 100)}%")
+                            } else {
+                                onProgress("Скачивание Debian: ${total / 1048576} МБ")
+                            }
+                        }
                     }
                 }
+                check(archive.length() > 1024L * 1024L) { "Скачанный архив Debian слишком мал или пуст." }
+                check(expected <= 0L || archive.length() == expected) { "Загрузка Debian оборвалась: размер архива не совпадает." }
+            } finally {
+                connection.disconnect()
             }
-        } finally {
-            connection.disconnect()
-        }
-        onProgress("Распаковка Debian rootfs…")
-        val staging = File(root.parentFile, "debian-staging")
-        staging.deleteRecursively()
-        staging.mkdirs()
-        try {
+
+            onProgress("Проверка и распаковка Debian rootfs…")
+            check(staging.mkdirs()) { "Не удалось создать временный каталог распаковки." }
+            val directoryModes = mutableListOf<Pair<File, Int>>()
+            val pendingLinks = mutableListOf<Pair<File, File>>()
             TarArchiveInputStream(GZIPInputStream(BufferedInputStream(archive.inputStream()))).use { tar ->
                 while (true) {
                     val entry = tar.nextTarEntry ?: break
-                    val target = File(staging, entry.name).canonicalFile
-                    check(target.toPath().startsWith(staging.canonicalFile.toPath())) { "Недопустимый путь в архиве Debian." }
+                    val target = safeArchiveTarget(staging, entry)
                     when {
-                        entry.isDirectory -> target.mkdirs()
+                        entry.isDirectory -> {
+                            check(target.mkdirs() || target.isDirectory) { "Не удалось создать каталог ${entry.name}." }
+                            directoryModes += target to entry.mode
+                        }
                         entry.isSymbolicLink -> {
-                            target.parentFile?.mkdirs()
-                            android.system.Os.symlink(entry.linkName, target.absolutePath)
+                            check(target.parentFile?.mkdirs() != false) { "Не удалось создать каталог ссылки." }
+                            Os.symlink(entry.linkName, target.absolutePath)
                         }
                         entry.isLink -> {
-                            val link = File(staging, entry.linkName).canonicalFile
-                            check(link.toPath().startsWith(staging.canonicalFile.toPath()))
-                            target.parentFile?.mkdirs()
-                            if (link.exists()) android.system.Os.link(link.absolutePath, target.absolutePath)
+                            val source = safeArchiveName(staging, entry.linkName)
+                            check(target.parentFile?.mkdirs() != false) { "Не удалось создать каталог hardlink." }
+                            if (source.exists()) {
+                                Os.link(source.absolutePath, target.absolutePath)
+                            } else {
+                                pendingLinks += target to source
+                            }
                         }
                         entry.isFile -> {
-                            target.parentFile?.mkdirs()
-                            target.outputStream().buffered().use { out -> tar.copyTo(out) }
-                            if ((entry.mode and 0b001001001) != 0) target.setExecutable(true, false)
+                            check(quota.canAllocate(entry.size.coerceAtLeast(0L))) {
+                                "Распаковка остановлена: не хватает места в квоте 35 ГБ."
+                            }
+                            check(target.parentFile?.mkdirs() != false) { "Не удалось создать каталог файла." }
+                            target.outputStream().buffered().use { output -> tar.copyTo(output) }
+                            runCatching { Os.chmod(target.absolutePath, entry.mode and 0x1FF) }
                         }
                     }
+                    check(quota.canAllocate(0L)) { "Распаковка остановлена: превышена квота EMPTY WORLD 35 ГБ." }
                 }
+            }
+            pendingLinks.forEach { (target, source) ->
+                check(source.exists()) { "В архиве Debian отсутствует цель hardlink: ${source.name}" }
+                Os.link(source.absolutePath, target.absolutePath)
+            }
+            directoryModes.asReversed().forEach { (directory, mode) ->
+                runCatching { Os.chmod(directory.absolutePath, mode and 0x1FF) }
             }
             check(File(staging, "bin/sh").exists()) { "Архив Debian распакован некорректно: /bin/sh не найден." }
             File(staging, "etc/resolv.conf").apply {
@@ -91,20 +125,28 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             }
             marker.delete()
             root.deleteRecursively()
-            check(staging.renameTo(root)) { "Не удалось переместить rootfs в рабочую папку." }
+            check(staging.renameTo(root)) { "Не удалось переместить Debian в рабочую папку." }
             marker.writeText("Debian arm64 rootfs installed\n")
-            onProgress("Debian установлен.")
+            onProgress("Debian установлен. Проверяю запуск оболочки…")
+            val checkOutput = run("printf 'EMPTY_WORLD_LINUX_OK\\n'").trim()
+            check(checkOutput.contains("EMPTY_WORLD_LINUX_OK")) {
+                "Debian распакован, но PRoot не смог запустить /bin/sh: $checkOutput"
+            }
+            onProgress("Debian установлен и оболочка успешно запущена.")
         } catch (error: Exception) {
             staging.deleteRecursively()
+            marker.delete()
             throw error
         } finally {
             archive.delete()
+            staging.deleteRecursively()
         }
     }
 
     suspend fun run(command: String): String = withContext(Dispatchers.IO) {
         require(isInstalled()) { "Сначала установите Debian." }
         require(command.isNotBlank()) { "Введите команду." }
+        val outputFile = File(context.cacheDir, "linux-command-${System.nanoTime()}.log")
         val process = ProcessBuilder(
             proot.absolutePath,
             "--link2symlink", "-0", "-r", root.absolutePath,
@@ -112,12 +154,22 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             "-w", "/root", "/usr/bin/env", "-i",
             "HOME=/root", "USER=root", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "TERM=xterm-256color", "LANG=C.UTF-8", "/bin/sh", "-c", command
-        ).redirectErrorStream(true).apply {
+        ).redirectErrorStream(true).redirectOutput(outputFile).apply {
             environment()["PROOT_LOADER"] = loader.absolutePath
         }.start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        val finished = process.waitFor()
-        (output + if (finished != 0) "\n[exit code: $finished]" else "").takeLast(24000)
+        try {
+            val finished = process.waitFor(120, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                process.waitFor(5, TimeUnit.SECONDS)
+                throw IllegalStateException("Команда остановлена: превышено ограничение 120 секунд.")
+            }
+            val output = outputFile.inputStream().bufferedReader().use { it.readText() }.takeLast(24000)
+            output + if (process.exitValue() != 0) "\n[exit code: ${process.exitValue()}]" else "\n[exit code: 0]"
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+            outputFile.delete()
+        }
     }
 
     fun installedPackages(): Set<String> {
@@ -148,14 +200,14 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     }
 
     suspend fun updatePackages(): String {
-        require(isInstalled()) { "Сначала установите базовую Debian-среду." }
+        require(isInstalled()) { "Сначала установите Debian." }
         val result = run("apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y")
         check(result.endsWith("[exit code: 0]")) { "Обновление Linux завершилось ошибкой: $result" }
         return result
     }
 
     suspend fun removePackages(packages: List<String>): String {
-        require(isInstalled()) { "Сначала установите базовую Debian-среду." }
+        require(isInstalled()) { "Сначала установите Debian." }
         val removable = setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential",
             "nodejs", "npm", "htop", "unzip", "zip", "procps", "less", "file", "dnsutils")
         require(packages.isNotEmpty() && packages.all { it in removable }) {
@@ -183,10 +235,26 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             appendLine("Свободное место раздела приложения: ${free / (1024 * 1024)} МБ")
             appendLine("Сеть: ${if (online) "подключена" else "нет активного подключения"}")
             appendLine("Фактический размер Debian: ${storageBytes() / (1024 * 1024)} МБ")
-            appendLine(if (installed && arch.contains("arm64") && online) "Можно запускать эксперимент (проверка базовой готовности)." else "Нужно исправить: проверьте Linux, ARM64 и подключение к сети.")
-            appendLine("Примечание: это Linux userspace поверх ядра Android, не отдельная виртуальная машина.")
+            appendLine(if (installed && arch.contains("arm64") && online) "Базовая проверка готовности пройдена." else "Нужно исправить: проверьте Linux, ARM64 и подключение к сети.")
+            appendLine("Linux userspace работает поверх ядра Android через PRoot; отдельного ядра VM нет.")
         }
     }
 
     fun storageBytes(): Long = if (root.exists()) root.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+
+    private fun safeArchiveTarget(base: File, entry: TarArchiveEntry): File {
+        val target = File(base, entry.name).canonicalFile
+        check(target.toPath().startsWith(base.canonicalFile.toPath())) {
+            "В архиве Debian обнаружен недопустимый путь: ${entry.name}"
+        }
+        return target
+    }
+
+    private fun safeArchiveName(base: File, name: String): File {
+        val target = File(base, name).canonicalFile
+        check(target.toPath().startsWith(base.canonicalFile.toPath())) {
+            "В архиве Debian обнаружен недопустимый hardlink: $name"
+        }
+        return target
+    }
 }
