@@ -93,8 +93,8 @@ fun ExperimentHome(
     }
     Spacer(Modifier.height(10.dp))
     if(experiments.isEmpty()){
-     Surface(Modifier.fillMaxWidth(),color=p.surface,shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,p.border)){
-      Column(Modifier.padding(22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+     MatteCard{
+      Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
        Icon(Icons.Outlined.Science,null,tint=p.gold,modifier=Modifier.size(34.dp))
        Text("Здесь пока пусто",color=p.text,style=MaterialTheme.typography.titleLarge)
        Text("Создай первый мир. Укажи API-ключ Google AI Studio, загрузи реальный список доступных моделей и пройди проверку подключения.",color=p.muted,style=MaterialTheme.typography.bodyMedium)
@@ -103,8 +103,8 @@ fun ExperimentHome(
     }else{
      LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)){
       items(experiments,key={it.id}){item->
-       Surface(Modifier.fillMaxWidth().clickable{onSelect(item)},color=p.surface,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,p.border)){
-        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+       MatteCard(modifier=Modifier.clickable{onSelect(item)}){
+        Row(verticalAlignment=Alignment.CenterVertically){
          Surface(color=p.elevated,shape=RoundedCornerShape(14.dp)){Icon(Icons.Outlined.Science,null,tint=p.gold,modifier=Modifier.padding(13.dp).size(25.dp))}
          Spacer(Modifier.width(13.dp))
          Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -146,8 +146,8 @@ fun ExperimentHome(
 @Composable
 private fun HomeInfoCard(title:String,body:String){
  val p=EmptyWorldPalette
- Surface(Modifier.fillMaxWidth(),color=p.surface,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,p.border)){
-  Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ MatteCard{
+  Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
    Text(title,color=p.gold,style=MaterialTheme.typography.titleMedium)
    Text(body,color=p.muted,style=MaterialTheme.typography.bodySmall)
   }
