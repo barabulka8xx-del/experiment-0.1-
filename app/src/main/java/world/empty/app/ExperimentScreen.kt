@@ -31,7 +31,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     val meter = remember(experimentId) { ResourceMeter(context, experimentId) }
     val modelPrefs = remember(experimentId) { context.getSharedPreferences("empty_world_model_info_$experimentId", Context.MODE_PRIVATE) }
     val modelName = modelPrefs.getString("display_name", "Gemini") ?: "Gemini"
-    val modelId = modelPrefs.getString("id", GeminiApi.MODEL_ID) ?: GeminiApi.MODEL_ID
+    val modelId = modelPrefs.getString("id", "") ?: ""
     val modelInputLimit = modelPrefs.getLong("input_limit", 0L)
     val modelOutputLimit = modelPrefs.getLong("output_limit", 0L)
     var resource by remember { mutableStateOf(meter.snapshot()) }
