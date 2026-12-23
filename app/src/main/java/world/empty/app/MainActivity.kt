@@ -464,9 +464,7 @@ private fun MainShell(
     Text(if(state.tab==MainTab.EXPERIMENT)"ВИРТУАЛЬНЫЙ КОМПЬЮТЕР · V1" else "КОНФИГУРАЦИЯ СИСТЕМЫ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
    }
    if(state.tab==MainTab.EXPERIMENT)TextButton(onClick=onLaunchAgent){Text("Цикл ИИ",color=EwAmber)}
-   Surface(color=EwCard,shape=RoundedCornerShape(30.dp),border=androidx.compose.foundation.BorderStroke(1.dp,EwBorder)){
-    Text("0.6",Modifier.padding(horizontal=11.dp,vertical=7.dp),color=EwAmber,fontFamily=FontFamily.Monospace)
-   }
+   MattePill("0.6",highlighted=true)
   }
   HorizontalDivider(color=EwBorder)
   Box(Modifier.weight(1f)){
@@ -474,7 +472,7 @@ private fun MainShell(
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=12.dp)){
      TelemetryPanel(experimentId)
      Spacer(Modifier.height(12.dp))
-     ScrollableTabRow(selectedTabIndex=state.experimentView.ordinal,containerColor=EwBg,contentColor=EwAmber,edgePadding=0.dp,divider={HorizontalDivider(color=EwBorder)}){
+     ScrollableTabRow(selectedTabIndex=state.experimentView.ordinal,containerColor=Color.Transparent,contentColor=EwAmber,edgePadding=0.dp,divider={HorizontalDivider(color=EwBorder)}){
       listOf("Компьютер","Переписка","MAX","История").forEachIndexed{i,label->Tab(selected=state.experimentView.ordinal==i,onClick={onView(ExperimentView.values()[i])},text={Text(label,maxLines=1)})}
      }
      Spacer(Modifier.height(10.dp))
