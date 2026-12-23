@@ -324,7 +324,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                     Text(currentUrl,color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall,maxLines=2)
                 }
             }
-            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
+            MatteCard{
                 Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
                     Text("СОСТОЯНИЕ АГЕНТА",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
                     Text(status,color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodyMedium)
@@ -335,7 +335,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                     if(apiKey.isNullOrBlank())Text("API-ключ не подключён. Добавь его в настройках эксперимента.",color=EmptyWorldPalette.error,style=MaterialTheme.typography.bodySmall)
                 }
             }
-            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
+            MatteCard{
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("ЖУРНАЛ ДЕЙСТВИЙ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
                     Text(log.ifBlank{"Пока нет записей. После запуска здесь появятся реальные наблюдения, переходы и решения агента."},color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodySmall,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)
