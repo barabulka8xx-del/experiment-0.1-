@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,6 +85,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     val modelInputLimit = modelPrefs.getLong("input_limit", 0L)
     val modelOutputLimit = modelPrefs.getLong("output_limit", 0L)
     var resource by remember { mutableStateOf(meter.snapshot()) }
+    val animatedCharge by animateFloatAsState(targetValue = resource.chargePercent.coerceIn(0, 100) / 100f, animationSpec = tween(650), label = "agent-virtual-charge")
     var running by remember { mutableStateOf(false) }
     var pageLoaded by remember { mutableStateOf(false) }
     var currentUrl by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
@@ -305,7 +308,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                         Column { Text("ВИРТУАЛЬНАЯ ЭНЕРГИЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.chargePercent}%",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.headlineLarge,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace) }
                         Column(horizontalAlignment=Alignment.End){Text("СЕГОДНЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.dailyInputTokens+resource.dailyOutputTokens} / ${resource.budgetTokens}",color=EmptyWorldPalette.text,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)}
                     }
-                    LinearProgressIndicator(progress={resource.chargePercent/100f},modifier=Modifier.fillMaxWidth(),color=EmptyWorldPalette.gold,trackColor=EmptyWorldPalette.border)
+                    LinearProgressIndicator(progress={animatedCharge},modifier=Modifier.fillMaxWidth(),color=EmptyWorldPalette.gold,trackColor=EmptyWorldPalette.border)
                     Text("Всего токенов за эксперимент: ${resource.inputTokens+resource.outputTokens}",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
                     Text("Шаги: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
                     HorizontalDivider(color=EmptyWorldPalette.border)
