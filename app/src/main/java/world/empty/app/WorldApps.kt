@@ -22,6 +22,8 @@ fun ProfileScreen(onBack: () -> Unit) {
     var output by remember { mutableStateOf(linux.readinessReport()) }
     var busy by remember { mutableStateOf(false) }
     var installed by remember { mutableStateOf(linux.installedPackages()) }
+    var previewPackage by remember { mutableStateOf("") }
+    var previewOutput by remember { mutableStateOf("") }
     val catalog = listOf(
         "python3" to "Python 3 · запуск скриптов",
         "python3-pip" to "pip · установка Python-пакетов",
@@ -104,19 +106,36 @@ fun ProfileScreen(onBack: () -> Unit) {
                             }
                         }) { Text("Удалить") }
                     } else {
-                        Button(enabled = linux.isInstalled() && !busy, onClick = {
-                            scope.launch {
-                                busy = true
-                                output = "APT: установка $pkg…"
-                                try {
-                                    output = linux.installPackages(listOf(pkg))
-                                    installed = linux.installedPackages()
-                                } catch (e: Exception) {
-                                    output = "Ошибка установки: " + (e.message ?: "неизвестная ошибка")
-                                } finally { busy = false }
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                            TextButton(enabled = linux.isInstalled() && !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        previewOutput = linux.previewInstallPackages(listOf(pkg))
+                                        previewPackage = pkg
+                                        output = "APT DRY-RUN · $pkg\\n" + previewOutput
+                                    } catch (e: Exception) {
+                                        previewPackage = ""
+                                        output = "Ошибка APT dry-run: " + (e.message ?: "неизвестная ошибка")
+                                    } finally { busy = false }
+                                }
+                            }) { Text("Рассчитать") }
+                            Button(enabled = linux.isInstalled() && !busy && previewPackage == pkg, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    output = "APT: установка $pkg…"
+                                    try {
+                                        output = linux.installPackages(listOf(pkg))
+                                        installed = linux.installedPackages()
+                                        previewPackage = ""
+                                        previewOutput = ""
+                                    } catch (e: Exception) {
+                                        output = "Ошибка установки: " + (e.message ?: "неизвестная ошибка")
+                                    } finally { busy = false }
+                                }
+                            }, colors = ButtonDefaults.buttonColors(containerColor = EmptyWorldPalette.gold, contentColor = Color(0xFF17130A))) {
+                                Text(if (previewPackage == pkg) "Подтвердить" else "Сначала расчёт")
                             }
-                        }, colors = ButtonDefaults.buttonColors(containerColor = EmptyWorldPalette.gold, contentColor = Color(0xFF17130A))) {
-                            Text("Установить")
                         }
                     }
                 }
@@ -132,7 +151,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                 Text("РЕЗУЛЬТАТ APT", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelSmall)
                 Text(output, color = EmptyWorldPalette.muted, style = MaterialTheme.typography.bodySmall,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                Text("Точный размер загрузки и установки рассчитывает Debian APT по текущим репозиториям и зависимостям. Здесь не показываются выдуманные размеры.",
+                Text("Для установки сначала выполняется APT dry-run по текущим репозиториям и зависимостям. Кнопка подтверждения становится доступна только после успешного расчёта.",
                     color = EmptyWorldPalette.muted, style = MaterialTheme.typography.labelSmall)
             }
         }
