@@ -6,8 +6,6 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -72,38 +70,23 @@ object GeminiApi {
         var pages = 0
         do {
             val query = pageToken?.let { "?pageToken=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
-            val connection = (URL("$BASE/models$query").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15000
-                readTimeout = 25000
-                setRequestProperty("x-goog-api-key", apiKey.trim())
-                setRequestProperty("Accept", "application/json")
+            val root = ApiBroker.getGemini(apiKey, "/models$query")
+            val models = root.optJSONArray("models") ?: JSONArray()
+            for (i in 0 until models.length()) {
+                val model = models.optJSONObject(i) ?: continue
+                val methods = model.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                if ((0 until methods.length()).none { methods.optString(it) == "generateContent" }) continue
+                val id = model.optString("name").removePrefix("models/").trim()
+                if (id.isBlank()) continue
+                result += GeminiModelInfo(
+                    id = id,
+                    displayName = model.optString("displayName", id).ifBlank { id },
+                    inputTokenLimit = model.optLong("inputTokenLimit", 0L),
+                    outputTokenLimit = model.optLong("outputTokenLimit", 0L),
+                    version = model.optString("version", "unknown")
+                )
             }
-            try {
-                val code = connection.responseCode
-                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
-                if (code !in 200..299) throw apiError("Получение списка моделей", code, body)
-                val root = JSONObject(body)
-                val models = root.optJSONArray("models") ?: JSONArray()
-                for (i in 0 until models.length()) {
-                    val model = models.optJSONObject(i) ?: continue
-                    val methods = model.optJSONArray("supportedGenerationMethods") ?: JSONArray()
-                    if ((0 until methods.length()).none { methods.optString(it) == "generateContent" }) continue
-                    val id = model.optString("name").removePrefix("models/").trim()
-                    if (id.isBlank()) continue
-                    result += GeminiModelInfo(
-                        id = id,
-                        displayName = model.optString("displayName", id).ifBlank { id },
-                        inputTokenLimit = model.optLong("inputTokenLimit", 0L),
-                        outputTokenLimit = model.optLong("outputTokenLimit", 0L),
-                        version = model.optString("version", "unknown")
-                    )
-                }
-                pageToken = root.optString("nextPageToken").takeIf { it.isNotBlank() }
-            } finally {
-                connection.disconnect()
-            }
+            pageToken = root.optString("nextPageToken").takeIf { it.isNotBlank() }
             pages++
         } while (pageToken != null && pages < 20)
         result.distinctBy { it.id }.sortedWith(
@@ -118,35 +101,17 @@ object GeminiApi {
         require(normalizedId.isNotBlank()) { "Выберите модель из списка доступных моделей." }
         val model = listModels(apiKey).firstOrNull { it.id == normalizedId }
             ?: throw IllegalStateException("Ключ принят, но модель " + normalizedId + " не найдена среди моделей с поддержкой generateContent. Обновите список моделей.")
-        val probe = (URL("$BASE/models/" + model.id + ":generateContent").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 15000
-            readTimeout = 30000
-            doOutput = true
-            setRequestProperty("x-goog-api-key", apiKey.trim())
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
+        val testBody = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts",
+                JSONArray().put(JSONObject().put("text", "Reply with exactly OK.")))))
+            .put("generationConfig", JSONObject().put("maxOutputTokens", 8))
+        val root = ApiBroker.postGemini(apiKey, "/models/" + model.id + ":generateContent", testBody)
+        val candidates = root.optJSONArray("candidates")
+        if (candidates == null || candidates.length() == 0) {
+            val feedback = root.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+            throw IllegalStateException("API ответил HTTP 200, но модель не вернула кандидата" + if (feedback.isNotBlank()) ": " + feedback else ".")
         }
-        try {
-            val testBody = JSONObject()
-                .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts",
-                    JSONArray().put(JSONObject().put("text", "Reply with exactly OK.")))))
-                .put("generationConfig", JSONObject().put("maxOutputTokens", 8))
-            probe.outputStream.use { it.write(testBody.toString().toByteArray(Charsets.UTF_8)) }
-            val code = probe.responseCode
-            val body = (if (code in 200..299) probe.inputStream else probe.errorStream)
-                ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw apiError("Проверочный запрос к " + model.id, code, body)
-            val root = JSONObject(body)
-            val candidates = root.optJSONArray("candidates")
-            if (candidates == null || candidates.length() == 0) {
-                val feedback = root.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
-                throw IllegalStateException("API ответил HTTP 200, но модель не вернула кандидата" + if (feedback.isNotBlank()) ": " + feedback else ".")
-            }
-            model.copy(version = root.optString("modelVersion", model.version))
-        } finally {
-            probe.disconnect()
-        }
+        model.copy(version = root.optString("modelVersion", model.version))
     }
 
     suspend fun chat(apiKey: String, modelId: String, history: List<String>): String = withContext(Dispatchers.IO) {
@@ -163,33 +128,16 @@ object GeminiApi {
                 contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", message))))
             }
         }
-        val connection = (URL("$BASE/models/" + normalizedId + ":generateContent").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 15000
-            readTimeout = 60000
-            doOutput = true
-            setRequestProperty("x-goog-api-key", apiKey.trim())
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            val body = JSONObject().put("contents", contents)
-                .put("generationConfig", JSONObject().put("maxOutputTokens", 1024))
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw apiError("Запрос к Gemini", code, response)
-            val candidates = JSONObject(response).optJSONArray("candidates")
-                ?: throw IllegalStateException("Gemini API вернул HTTP 200 без массива candidates.")
-            if (candidates.length() == 0) throw IllegalStateException("Gemini API не вернул ответ-кандидат.")
-            val parts = candidates.getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-            (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
-                .filter { it.isNotBlank() }.joinToString("\n")
-                .ifBlank { "Модель вернула пустой текстовый ответ." }
-        } finally {
-            connection.disconnect()
-        }
+        val body = JSONObject().put("contents", contents)
+            .put("generationConfig", JSONObject().put("maxOutputTokens", 1024))
+        val response = ApiBroker.postGemini(apiKey, "/models/" + normalizedId + ":generateContent", body)
+        val candidates = response.optJSONArray("candidates")
+            ?: throw IllegalStateException("Gemini API вернул HTTP 200 без массива candidates.")
+        if (candidates.length() == 0) throw IllegalStateException("Gemini API не вернул ответ-кандидат.")
+        val parts = candidates.getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+        (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
+            .filter { it.isNotBlank() }.joinToString("\n")
+            .ifBlank { "Модель вернула пустой текстовый ответ." }
     }
 
     private fun apiError(operation: String, code: Int, body: String): IllegalStateException {
