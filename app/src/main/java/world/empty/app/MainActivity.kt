@@ -117,7 +117,10 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) { emptyList() }
                 store.change { it.copy(messages = saved, readiness = linux.readinessReport(), selectedModel = modelPrefs.getString("id", it.selectedModel) ?: it.selectedModel,
                     apiMessage = if (keyStore.hasKey()) "API-ключ уже сохранён в Android Keystore." else "Подключите API для запуска одного ИИ.") }
-                if (linux.isInstalled()) store.change { it.copy(setupStep = 3) }
+                if (linux.isInstalled()) {
+                    val complete = prefs.getBoolean("setup_complete", false)
+                    store.change { it.copy(setupStep = if (complete) 3 else 1) }
+                }
             }
 
             EmptyWorldTheme {
@@ -140,7 +143,9 @@ class MainActivity : ComponentActivity() {
                             onSelect = { item ->
                                 activeExperimentId = item.id
                                 homeSettings = false
-                                store.change { it.copy(setupStep = if (LinuxEnvironment(context, item.id).isInstalled()) 3 else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
+                                val selectedLinux = LinuxEnvironment(context, item.id)
+                                val complete = context.getSharedPreferences("empty_world_experiment_${item.id}", 0).getBoolean("setup_complete", false)
+                                store.change { it.copy(setupStep = if (selectedLinux.isInstalled()) { if (complete) 3 else 1 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
                                 scope.launch {
@@ -174,6 +179,10 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     store.change { it.copy(installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
                                     try {
+                                        if (linux.isInstalled()) {
+                                            store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Установленный Debian будет использован повторно.") }
+                                            return@launch
+                                        }
                                         linux.install { msg ->
                                             store.change { old -> old.copy(installProgress = msg,
                                                 installPercent = Regex("(\\d+)%").find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: old.installPercent) }
@@ -202,8 +211,13 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onRefresh = { store.change { it.copy(readiness = linux.readinessReport()) } },
-                            onStart = { store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) } },
-                            onRetry = { store.change { it.copy(setupStep = 0) } }
+                            onStart = {
+                                prefs.edit().putBoolean("setup_complete", true).putBoolean("setup_materials_seen", true)
+                                    .putString("linux_profile", state.profile).apply()
+                                store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) }
+                            },
+                            onRetry = { store.change { it.copy(setupStep = if (linux.isInstalled()) 1 else 0) } },
+                            linuxInstalled = linux.isInstalled()
                         )
                     } else if (state.agentConsole) {
                         ExperimentScreen(experimentId = activeExperimentId, onBack = { store.change { it.copy(agentConsole = false) } })
@@ -330,12 +344,11 @@ private val extraCatalog = listOf(
 private fun SetupWizard(
     state: UiState, onProfile: (String) -> Unit, onStep: (Int) -> Unit, onInstall: () -> Unit,
     onToggleExtra: (String) -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
-    onStart: () -> Unit, onRetry: () -> Unit
+    onStart: () -> Unit, onRetry: () -> Unit, linuxInstalled: Boolean
 ) {
-    val context = LocalContext.current
-    val linux = remember { LinuxEnvironment(context) }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
+        Text("${state.setupStep + 1} / 3", color = Color(0xFF00E5FF), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(3) { index -> Box(Modifier.weight(1f).height(3.dp).background(if (index <= state.setupStep) EwAmber else EwBorder, RoundedCornerShape(4.dp))) }
@@ -343,32 +356,37 @@ private fun SetupWizard(
         Spacer(Modifier.height(20.dp))
         when (state.setupStep) {
             0 -> {
-                Text("Базовая Linux-среда", style = MaterialTheme.typography.headlineSmall)
-                Text("Linux userspace поверх ядра Android, не отдельная виртуальная машина. Интернет нужен уже на старте.", color = EwMuted)
+                Text("1 / 3 · Обязательный базовый комплект Linux", style = MaterialTheme.typography.headlineSmall)
+                Text("Шаг нельзя пропустить. Debian userspace работает поверх ядра Android через PRoot, это не полноценная ВМ.", color = EwMuted)
                 Spacer(Modifier.height(18.dp))
-                ProfileChoice("Минимальный", "~250 МБ", "Эксперимент запустится, но с ограничениями", state.profile == "minimal", { onProfile("minimal") },
-                    listOf("Debian userspace, оболочка и базовые команды", "Пакетный менеджер, сеть и сертификаты", "Браузер остаётся на стороне Android/WebView"),
-                    listOf("Нет компиляторов и крупных сред разработки", "Часть действий потребует установки пакетов"))
-                ProfileChoice("Средний", "~500 МБ", "Больше системных возможностей и инструментов", state.profile == "standard", { onProfile("standard") },
-                    listOf("Всё из минимального", "Утилиты файлов, процессов, архивов и диагностики"),
-                    listOf("Больше места и дольше загрузка", "Языковые среды и крупные инструменты не включены"))
-                ProfileChoice("Расширенный", "~1000 МБ", "Расширенная Linux-среда", state.profile == "extended", { onProfile("extended") },
-                    listOf("Всё из среднего", "Дополнительные системные компоненты"),
-                    listOf("Максимальный объём загрузки", "Это не всё ПО; инструменты разработки выбираются отдельно"))
-                Text("Размеры — ориентиры. Реальный объём зависит от архитектуры и зависимостей.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                Text("Свободно на устройстве: ${formatGiB(context.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onInstall, enabled = !state.installBusy && linux.engineAvailable(), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.installBusy) "Установка…" else "Установить комплект")
-                }
-                if (!linux.engineAvailable()) Text("PRoot engine отсутствует в этой сборке.", color = EwError)
-                if (state.installBusy || state.installProgress != "Ожидание") {
-                    Spacer(Modifier.height(8.dp)); LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth())
-                    Text(state.installProgress, fontFamily = FontFamily.Monospace, color = EwMuted)
+                if (linuxInstalled) {
+                    CardBox {
+                        Text("Базовый комплект уже установлен", color = Color(0xFF00E5FF), style = MaterialTheme.typography.titleMedium)
+                        Text("Существующая Debian-среда будет использована без повторной загрузки.", color = EwMuted)
+                        Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) { Text("Продолжить к дополнительным материалам") }
+                    }
+                } else {
+                    ProfileChoice("Минимальный", "~250 МБ", "Эксперимент запустится, но с ограничениями", state.profile == "minimal", { onProfile("minimal") },
+                        listOf("Debian userspace, оболочка и базовые команды", "Пакетный менеджер, сеть и сертификаты", "Браузер остаётся на стороне Android/WebView"),
+                        listOf("Нет компиляторов и крупных сред разработки", "Часть действий потребует установки пакетов"))
+                    ProfileChoice("Средний", "~500 МБ", "Больше системных возможностей и инструментов", state.profile == "standard", { onProfile("standard") },
+                        listOf("Всё из минимального", "Утилиты файлов, процессов, архивов и диагностики"),
+                        listOf("Больше места и дольше загрузка", "Языковые среды и крупные инструменты не включены"))
+                    ProfileChoice("Расширенный", "~1 ГБ", "Расширенная Linux-среда", state.profile == "extended", { onProfile("extended") },
+                        listOf("Всё из среднего", "Дополнительные системные компоненты"),
+                        listOf("Максимальный объём загрузки", "Инструменты разработки выбираются отдельно"))
+                    Text("Размеры — целевые ориентиры, не подтверждённые замерами фактических загрузок.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Свободно на устройстве: ${formatGiB(androidx.compose.ui.platform.LocalContext.current.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onInstall, enabled = !state.installBusy, modifier = Modifier.fillMaxWidth()) { Text(if (state.installBusy) "Установка…" else "Установить выбранный комплект") }
+                    if (state.installBusy || state.installProgress != "Ожидание") {
+                        Spacer(Modifier.height(8.dp)); LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth())
+                        Text(state.installProgress, fontFamily = FontFamily.Monospace, color = EwMuted)
+                    }
                 }
             }
             1 -> {
-                Text("Дополнительные инструменты", style = MaterialTheme.typography.headlineSmall)
+                Text("2 / 3 · Дополнительные инструменты и материалы", style = MaterialTheme.typography.headlineSmall)
                 Text("Выберите нужное. Все пакеты загружаются из Debian APT; можно пропустить этот шаг.", color = EwMuted)
                 extraCatalog.forEach { item ->
                     CardBox {
@@ -391,16 +409,17 @@ private fun SetupWizard(
                 }
             }
             else -> {
-                Text("Проверка готовности", style = MaterialTheme.typography.headlineSmall)
+                Text("3 / 3 · Проверка характеристик и готовности", style = MaterialTheme.typography.headlineSmall)
                 val report = state.readiness.ifBlank { linux.readinessReport() }
                 val ready = report.contains("Можно запускать")
                 CardBox {
-                    Text(if (ready) "Можно запускать эксперимент" else "Нужно исправить", color = if (ready) EwOk else EwError, style = MaterialTheme.typography.titleMedium)
+                    Text(if (ready) "● Можно запускать эксперимент" else "● Нужно исправить", color = if (ready) Color(0xFF00E5FF) else Color(0xFFFF4D5E), style = MaterialTheme.typography.titleMedium)
                     Text(report, fontFamily = FontFamily.Monospace, color = EwMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Button(onClick = onStart, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Начать эксперимент") }
+                OutlinedButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Пропустить проверку и открыть эксперимент") }
                 OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к настройке") }
-                Text("Подключение API можно выполнить во вкладке Настройки.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Пропуск диагностики не обходит обязательную установку базового комплекта.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -445,7 +464,7 @@ private fun MainShell(
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
-                Text(if (state.tab == MainTab.EXPERIMENT) "V0.58 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                Text(if (state.tab == MainTab.EXPERIMENT) "V0.68 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
             if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = EwAmber) }
             Text("●  ${if (linuxInstalled) "LINUX READY" else "LINUX OFF"}", color = if (linuxInstalled) EwOk else EwError, style = MaterialTheme.typography.labelSmall)
@@ -754,7 +773,7 @@ private fun SettingsPanel(
             TextButton(onClick = onRefresh) { Text("Обновить диагностику") }
             Text("Linux userspace работает поверх ядра Android; отдельного ядра виртуальной машины нет.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
-        OutlinedButton(onClick = onRestartSetup, modifier = Modifier.fillMaxWidth()) { Text("Повторить первичную настройку") }
+        OutlinedButton(onClick = onRestartSetup, modifier = Modifier.fillMaxWidth()) { Text("Открыть экраны настройки (1–3)") }
     }
 }
 
