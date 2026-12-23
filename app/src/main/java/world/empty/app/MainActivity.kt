@@ -7,6 +7,7 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material.icons.Icons
@@ -244,7 +245,7 @@ class MainActivity : ComponentActivity() {
                             onStart = {
                                 prefs.edit().putBoolean("setup_complete", true).putBoolean("setup_materials_seen", true)
                                     .putInt("setup_flow_version", 68)
-                                    .putString("linux_profile", state.profile).apply()
+                                    .putString("linux_profile", prefs.getString("linux_profile", state.profile) ?: state.profile).apply()
                                 store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) }
                             },
                             onRetry = { store.change { it.copy(setupStep = 0) } },
@@ -772,7 +773,7 @@ private fun SettingsPanel(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Меню EMPTY WORLD", style = MaterialTheme.typography.headlineSmall)
         Text("ЦЕНТР УПРАВЛЕНИЯ · ВЫБЕРИ РАЗДЕЛ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             menuSections.forEach { section ->
                 FilterChip(selected = menuSection == section, onClick = { menuSection = section },
                     label = { Text(section, maxLines = 1) })
