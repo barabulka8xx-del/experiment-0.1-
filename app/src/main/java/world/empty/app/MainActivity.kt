@@ -767,8 +767,18 @@ private fun SettingsPanel(
     var modelMenu by remember { mutableStateOf(false) }
     var modelLookupBusy by remember { mutableStateOf(false) }
     var modelLookupMessage by remember { mutableStateOf("") }
+    var menuSection by remember { mutableStateOf("Обзор") }
+    val menuSections = listOf("Обзор", "AI / API", "Linux", "Хранилище", "Система")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Меню EMPTY WORLD", style = MaterialTheme.typography.headlineSmall)
+        Text("ЦЕНТР УПРАВЛЕНИЯ · ВЫБЕРИ РАЗДЕЛ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            menuSections.forEach { section ->
+                FilterChip(selected = menuSection == section, onClick = { menuSection = section },
+                    label = { Text(section, maxLines = 1) })
+            }
+        }
+        if (menuSection == "Обзор" || menuSection == "AI / API") {
         Text("ПРОВАЙДЕР ИИ · GOOGLE AI STUDIO", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text("Провайдер")
@@ -825,6 +835,8 @@ private fun SettingsPanel(
             Text(state.apiMessage, color = if (state.apiMessage.contains("ошибка", true) || state.apiMessage.contains("не пройдена", true)) EwError else EwMuted, style = MaterialTheme.typography.bodySmall)
             Text("Ключ хранится зашифрованным ключом Android Keystore. Он используется транспортным слоем для API-запроса и не включается в текстовый контекст модели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
+        }
+        if (menuSection == "Обзор" || menuSection == "Linux") {
         Text("Linux-инструменты и дополнительные материалы", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text(if (linuxInstalled) "Debian arm64 установлен" else "Linux не установлен", color = if (linuxInstalled) EwOk else EwError)
@@ -846,6 +858,8 @@ private fun SettingsPanel(
             TextButton(onClick = { onExtraAction("update", "") }, enabled = linuxInstalled && !state.extraBusy) { Text("Обновить Linux") }
             if (state.extraMessage.isNotBlank()) Text(state.extraMessage, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = EwMuted)
         }
+        }
+        if (menuSection == "Обзор" || menuSection == "Хранилище") {
         Text("ХРАНИЛИЩЕ EMPTY WORLD", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text("${formatGiB(usedBytes)} ГБ из ${formatGiB(limitBytes)} ГБ", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
@@ -853,11 +867,14 @@ private fun SettingsPanel(
             Text("Это квота файлов эксперимента, а не дополнительная память телефона.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
             Text("Свободно в разделе приложения: ${formatGiB(context.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
         }
+        }
+        if (menuSection == "Обзор" || menuSection == "Система") {
         Text("ДИАГНОСТИКА СРЕДЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text(readiness, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = onRefresh) { Text("Обновить диагностику") }
             Text("Linux userspace работает поверх ядра Android; отдельного ядра виртуальной машины нет.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        }
         }
         OutlinedButton(onClick = onRestartSetup, modifier = Modifier.fillMaxWidth()) { Text("Открыть экраны настройки (1–3)") }
     }
