@@ -85,7 +85,7 @@ fun ExperimentHome(
                 Text("ЛАБОРАТОРИЯ ОДНОГО ИИ", color = palette.muted, style = MaterialTheme.typography.labelSmall)
             }
             Surface(color = palette.elevated, shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.border)) {
-                Text("V0.58", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = palette.gold, style = MaterialTheme.typography.labelSmall)
+                Text("V0.68", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = palette.gold, style = MaterialTheme.typography.labelSmall)
             }
         }
         HorizontalDivider(color = palette.border)
