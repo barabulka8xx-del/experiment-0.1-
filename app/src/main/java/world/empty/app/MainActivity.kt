@@ -314,11 +314,13 @@ class MainActivity : ComponentActivity() {
                                     store.change { it.copy(extraBusy = true, extraMessage = "${action}: $pkg") }
                                     try {
                                         val result = when (action) {
+                                            "preview" -> linux.previewInstallPackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             "install" -> linux.installPackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             "remove" -> linux.removePackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             else -> linux.updatePackages()
                                         }
-                                        store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1800), readiness = linux.readinessReport()) }
+                                        val displayed = if (action == "preview") "APT PREVIEW:$pkg\\n" + result else result
+                                        store.change { it.copy(extraBusy = false, extraMessage = displayed.takeLast(2200), readiness = linux.readinessReport()) }
                                     } catch (e: Exception) {
                                         store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
                                     }
@@ -811,7 +813,11 @@ private fun SettingsPanel(
                         Text(if (item.id in installed) "Установлено" else "Не установлено", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (item.id in installed) TextButton(onClick = { onExtraAction("remove", item.id) }, enabled = !state.extraBusy) { Text("Удалить") }
-                    else TextButton(onClick = { onExtraAction("install", item.id) }, enabled = linuxInstalled && !state.extraBusy) { Text("Установить") }
+                    else Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = { onExtraAction("preview", item.id) }, enabled = linuxInstalled && !state.extraBusy) { Text("Расчёт") }
+                        TextButton(onClick = { onExtraAction("install", item.id) },
+                            enabled = linuxInstalled && !state.extraBusy && state.extraMessage.startsWith("APT PREVIEW:" + item.id)) { Text("Подтвердить") }
+                    }
                 }
             }
             TextButton(onClick = { onExtraAction("update", "") }, enabled = linuxInstalled && !state.extraBusy) { Text("Обновить Linux") }
