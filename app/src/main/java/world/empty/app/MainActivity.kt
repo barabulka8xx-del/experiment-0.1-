@@ -190,14 +190,14 @@ class MainActivity : ComponentActivity() {
                                     store.change { it.copy(setupStep = 3, readiness = linux.readinessReport()) }
                                 }
                                 else scope.launch {
-                                    store.change { it.copy(extraBusy = true, extraMessage = "Установка выбранных пакетов…") }
+                                    store.change { it.copy(setupStep = 4, extraBusy = true, extraMessage = "Подготовка APT…") }
                                     try {
                                         val packagesToInstall = selected.flatMap { if (it == "nano") listOf("nano", "vim") else listOf(it) }
                                         val result = linux.installPackages(packagesToInstall)
                                         prefs.edit().putBoolean("setup_complete", true).apply()
                                         store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1600), setupStep = 3, readiness = linux.readinessReport()) }
                                     } catch (e: Exception) {
-                                        store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
+                                        store.change { it.copy(extraBusy = false, setupStep = 2, extraMessage = "Ошибка: ${e.message}") }
                                     }
                                 }
                             },
@@ -476,6 +476,16 @@ private fun SetupWizard(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = onStart, enabled = !state.extraBusy, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Пропустить") }
                     Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Скачать выбранное") }
+                }
+            }
+            4 -> {
+                Text("Установка инструментов", style = MaterialTheme.typography.headlineSmall, color = EwText)
+                Text("APT устанавливает выбранные пакеты и их зависимости. Не закрывайте приложение до завершения.", color = EwMuted)
+                CardBox(Modifier.fillMaxWidth()) {
+                    Text("DEBIAN APT · УСТАНОВКА", color = EwAmber, style = MaterialTheme.typography.labelLarge)
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
+                    Text(state.extraMessage.ifBlank { "Ожидание установщика…" }, color = EwText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    Text("Прогресс и скорость не выдумываются: пакетный установщик в текущей реализации возвращает текстовый результат после завершения.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                 }
             }
             else -> {
