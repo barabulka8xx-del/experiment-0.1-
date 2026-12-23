@@ -28,8 +28,8 @@ object EmptyWorldPalette {
 @Composable
 fun EmptyWorldTheme(content: @Composable () -> Unit) {
     val colors = darkColorScheme(
-        primary = EmptyWorldPalette.gold,
-        onPrimary = Color(0xFF17130A),
+        primary = EmptyWorldPalette.cyan,
+        onPrimary = Color(0xFF061316),
         secondary = EmptyWorldPalette.muted,
         onSecondary = EmptyWorldPalette.text,
         background = EmptyWorldPalette.background,
