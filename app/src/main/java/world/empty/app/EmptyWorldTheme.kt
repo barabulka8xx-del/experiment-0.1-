@@ -9,13 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 object EmptyWorldPalette {
-    val background = Color(0xFF050505)
-    val surface = Color(0xFF121212)
-    val elevated = Color(0xFF1A1A1A)
+    val background = Color(0xFF0B0B0A)
+    val surface = Color(0xE81A1916)
+    val elevated = Color(0xD923211D)
     val gold = Color(0xFFC6A45A)
-    val border = Color(0xFF292929)
+    val border = Color(0xFF34312A)
     val text = Color(0xFFF4F1EA)
     val muted = Color(0xFF96928A)
     val warning = Color(0xFFD1A85B)
@@ -46,10 +47,10 @@ fun EmptyWorldTheme(content: @Composable () -> Unit) {
     )
     val base = Typography()
     val typography = Typography(
-        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.7).sp),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.45).sp),
         headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
         titleMedium = base.titleMedium.copy(fontWeight = FontWeight.Medium),
         titleSmall = base.titleSmall.copy(fontWeight = FontWeight.Medium),
         labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold)
