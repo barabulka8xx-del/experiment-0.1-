@@ -635,12 +635,13 @@ private fun PcObserver(experimentId: String) {
         .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/help") }
         .toList().takeLast(4)
     LaunchedEffect(url) { note = prefs.getString("note:$url", "") ?: "" }
+    val locationAwareChromeClient = rememberLocationAwareWebChromeClient()
     val webView = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.allowFileAccess = false; settings.allowContentAccess = false
             settings.setGeolocationEnabled(true)
-            webChromeClient = rememberLocationAwareWebChromeClient()
+            webChromeClient = locationAwareChromeClient
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, address: String) {
                     url = address; pageTitle = view.title ?: address
