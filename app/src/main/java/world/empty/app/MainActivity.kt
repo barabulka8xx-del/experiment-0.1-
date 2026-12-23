@@ -717,7 +717,7 @@ private fun SettingsPanel(
      else TextButton(onClick={onExtraAction("install",item.id)},enabled=linuxInstalled&&!state.extraBusy){Text("Установить")}
     }
    }
-   OutlinedButton(onClick={onExtraAction("update",""),enabled=linuxInstalled&&!state.extraBusy,modifier=Modifier.fillMaxWidth()){Text(if(state.extraBusy)"Выполняется…" else "Обновить пакеты Debian")}
+   OutlinedButton(onClick={onExtraAction("update","")},enabled=linuxInstalled&&!state.extraBusy,modifier=Modifier.fillMaxWidth()){Text(if(state.extraBusy)"Выполняется…" else "Обновить пакеты Debian")}
    if(state.extraMessage.isNotBlank())Text(state.extraMessage,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall)
   }
   CardBox{
