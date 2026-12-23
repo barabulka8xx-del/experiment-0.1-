@@ -35,6 +35,11 @@ fun EmptyWorldTheme(content: @Composable () -> Unit) {
         surface = EmptyWorldPalette.surface,
         onSurface = EmptyWorldPalette.text,
         surfaceVariant = EmptyWorldPalette.elevated,
+        surfaceTint = EmptyWorldPalette.gold,
+        primaryContainer = Color(0xFF302719),
+        onPrimaryContainer = EmptyWorldPalette.text,
+        secondaryContainer = Color(0xFF24221D),
+        onSecondaryContainer = EmptyWorldPalette.text,
         onSurfaceVariant = EmptyWorldPalette.muted,
         outline = EmptyWorldPalette.border,
         error = EmptyWorldPalette.error
