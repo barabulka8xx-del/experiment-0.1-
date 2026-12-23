@@ -47,8 +47,8 @@ fun LinuxScreen(onBack:()->Unit){
   if(!installed){
    Text("Выбери базовый комплект",color=p.text,style=MaterialTheme.typography.titleLarge)
    listOf(Triple("minimal","Минимальный · около 250 МБ","Базовая оболочка, сеть и сертификаты."),Triple("standard","Стандартный · около 500 МБ","Системная диагностика и архиваторы."),Triple("extended","Расширенный · около 1 ГБ","Расширенный набор системных инструментов.")).forEach{(id,title,desc)->
-    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=if(selectedProfile==id)p.elevated else p.surface),border=androidx.compose.foundation.BorderStroke(if(selectedProfile==id)1.5.dp else 1.dp,if(selectedProfile==id)p.gold else p.border)){
-     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+    MatteCard(modifier=Modifier.clickable{selectedProfile=id},selected=selectedProfile==id){
+     Row(verticalAlignment=Alignment.CenterVertically){
       RadioButton(selected=selectedProfile==id,onClick={selectedProfile=id},colors=RadioButtonDefaults.colors(selectedColor=p.gold))
       Column(Modifier.weight(1f)){Text(title,color=p.text,style=MaterialTheme.typography.titleSmall);Text(desc,color=p.muted,style=MaterialTheme.typography.bodySmall)}
      }
