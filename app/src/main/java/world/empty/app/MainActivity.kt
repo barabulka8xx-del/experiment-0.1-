@@ -670,8 +670,34 @@ private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Strin
             FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
             FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            if (state.maxMessages.isEmpty()) item { Text("Входящих сообщений пока нет. Это локальный мессенджер компьютера ИИ.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
+        val fictionalProfiles = listOf(
+            "Mira_17" to "Любит сохранять ссылки на старые статьи · профиль вымышлен",
+            "north_window" to "Пишет короткие заметки о погоде и городе · профиль вымышлен",
+            "byte_garden" to "Обсуждает компьютеры и открытые программы · профиль вымышлен"
+        )
+        val fictionalFeed = listOf(
+            "Mira_17" to "Сегодня нашла старую подборку публичных научных публикаций.",
+            "north_window" to "В архиве попалась фотография зимнего парка. Оставлю ссылку.",
+            "byte_garden" to "Кто-нибудь пробовал собрать минимальную Debian-среду?"
+        )
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            item { Text("ПРОФИЛИ · ЛОКАЛЬНЫЕ И ВЫМЫШЛЕННЫЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall) }
+            items(fictionalProfiles) { profile ->
+                CardBox {
+                    Text(profile.first, color = Color(0xFF00E5FF), style = MaterialTheme.typography.titleSmall)
+                    Text(profile.second, color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item { Text("ЛЕНТА MAX · ДЕМО-ДАННЫЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall) }
+            items(fictionalFeed) { post ->
+                CardBox {
+                    Text(post.first, color = EwAmber, style = MaterialTheme.typography.labelMedium)
+                    Text(post.second)
+                    Text("Локальная запись · не опубликовано", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            item { Text("ЛОКАЛЬНЫЙ ВХОДЯЩИЙ ЯЩИК", color = EwMuted, style = MaterialTheme.typography.labelSmall) }
+            if (state.maxMessages.isEmpty()) item { Text("Сообщений пока нет.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
             items(state.maxMessages) { line -> CardBox { Text(line) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
