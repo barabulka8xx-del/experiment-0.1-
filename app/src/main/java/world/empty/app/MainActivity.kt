@@ -342,203 +342,89 @@ private val extraCatalog = listOf(
 
 @Composable
 private fun SetupWizard(
-    state: UiState, experimentId: String, onProfile: (String) -> Unit, onStep: (Int) -> Unit, onInstall: () -> Unit,
-    onToggleExtra: (String) -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
-    onStart: () -> Unit, onRetry: () -> Unit
+ state: UiState, experimentId: String, onProfile: (String)->Unit, onStep: (Int)->Unit, onInstall: ()->Unit,
+ onToggleExtra: (String)->Unit, onInstallExtras: ()->Unit, onRefresh: ()->Unit, onStart: ()->Unit, onRetry: ()->Unit
 ) {
-    val context = LocalContext.current
-    val linux = remember(experimentId) { LinuxEnvironment(context, experimentId) }
-    val installationFacts = remember {
-        listOf(
-            "Linux — семейство операционных систем на базе ядра Linux.",
-            "Debian известен стабильностью и большим репозиторием пакетов.",
-            "APT автоматически разрешает зависимости устанавливаемых пакетов.",
-            "Android использует ядро Linux.",
-            "ARM64 — 64-битная архитектура процессоров ARM.",
-            "Git сохраняет историю изменений исходного кода.",
-            "Python широко применяется для автоматизации.",
-            "C используется при создании системного программного обеспечения.",
-            "Node.js позволяет запускать JavaScript вне браузера.",
-            "npm — менеджер пакетов для экосистемы JavaScript.",
-            "SSH обеспечивает защищённое удалённое подключение.",
-            "DNS преобразует доменные имена в IP-адреса.",
-            "HTTPS защищает сетевой обмен с помощью TLS.",
-            "JSON часто используется для обмена данными между приложениями.",
-            "HTTP-коды сообщают результат обработки запроса.",
-            "Переменная PATH помогает находить исполняемые программы.",
-            "Процессы Linux имеют уникальные идентификаторы PID.",
-            "Права Linux включают владельца, группу и остальных пользователей.",
-            "Символические ссылки указывают на другие пути.",
-            "Архив tar часто используют для упаковки файлов.",
-            "Gzip сжимает данные и уменьшает размер архивов.",
-            "Компилятор преобразует исходный код в исполняемую форму.",
-            "Интерпретатор выполняет команды программы во время работы.",
-            "Контейнеры изолируют процессы и часть системных ресурсов.",
-            "Логи помогают находить причины программных ошибок.",
-            "Регулярные выражения ищут текст по заданным шаблонам.",
-            "Оперативная память хранит данные активных процессов.",
-            "Планировщик ОС распределяет процессорное время.",
-            "Пакетный менеджер упрощает установку и обновление программ.",
-            "Открытый исходный код можно изучать и изменять.",
-            "API задаёт правила взаимодействия между программами.",
-            "Токенизация делит текст на единицы обработки языковой моделью.",
-            "Контекстное окно ограничивает объём данных одного запроса ИИ.",
-            "Лимиты API могут зависеть от модели и аккаунта.",
-            "Тайм-аут ограничивает время ожидания сетевого ответа.",
-            "Повтор запроса полезен при временных сетевых сбоях.",
-            "Контрольная сумма помогает обнаружить повреждение файла.",
-            "Файловая система Linux начинается с корневого каталога /.",
-            "Права root предоставляют расширенный доступ к системе.",
-            "Переменные окружения передают настройки запущенным программам.",
-            "Сетевой интерфейс соединяет устройство с сетью.",
-            "Кэширование сокращает повторную загрузку одинаковых данных.",
-            "Свободное место на диске не равно свободной оперативной памяти.",
-            "Процесс может создавать дочерние процессы.",
-            "Сертификаты помогают проверять подлинность защищённых соединений.",
-            "Тесты позволяют обнаруживать ошибки до выпуска приложения.",
-            "Версионирование помогает отслеживать развитие проекта.",
-            "Зависимости — библиотеки и программы, нужные другому ПО.",
-            "Архитектура ARM64 широко используется в мобильных устройствах.",
-            "Надёжное приложение должно корректно обрабатывать сетевые ошибки."
-        )
+ val context=LocalContext.current
+ val linux=remember(experimentId){LinuxEnvironment(context,experimentId)}
+ val installed=linux.isInstalled()
+ Column(Modifier.fillMaxSize().background(EwBg).statusBarsPadding().navigationBarsPadding().imePadding()
+  .verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("EMPTY WORLD",color=EwAmber,style=MaterialTheme.typography.titleMedium);Text("ПЕРВИЧНАЯ НАСТРОЙКА · V0.6",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
+   Text("0${state.setupStep.coerceIn(0,2)+1} / 03",color=EwAmber,fontFamily=FontFamily.Monospace)
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   listOf("Комплект","Linux","Инструменты").forEachIndexed{index,label->Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+    Box(Modifier.fillMaxWidth().height(3.dp).background(if(index<=state.setupStep.coerceIn(0,2))EwAmber else EwBorder,RoundedCornerShape(4.dp)))
+    Text(label,color=if(index==state.setupStep.coerceIn(0,2))EwText else EwMuted,style=MaterialTheme.typography.labelSmall)
+   }}
+  }
+  when(state.setupStep){
+   0->{
+    Text("Подготовь компьютер ИИ",style=MaterialTheme.typography.headlineMedium,color=EwText)
+    Text("Выбери обязательный базовый комплект. Debian устанавливается на устройство; дополнительные инструменты можно пропустить на следующем этапе.",color=EwMuted)
+    ProfileChoice("Минимальный","≈250 МБ","Интернет, оболочка и базовые команды",state.profile=="minimal",{onProfile("minimal")},listOf("Debian ARM64","APT, сертификаты и сеть","curl, wget и базовые утилиты"),listOf("Без компиляторов и языковых сред"))
+    ProfileChoice("Стандартный","≈500 МБ","Системная диагностика и работа с файлами",state.profile=="standard",{onProfile("standard")},listOf("Всё из минимального","Диагностика процессов и сети","Архиваторы и файловые утилиты"),listOf("Среды разработки выбираются отдельно"))
+    ProfileChoice("Расширенный","≈1 ГБ","Более полный набор системных утилит",state.profile=="extended",{onProfile("extended")},listOf("Всё из стандартного","Расширенная диагностика","Дополнительные системные инструменты"),listOf("Занимает больше места"))
+    Text("Размеры ориентировочные. Реальный объём зависит от Debian и зависимостей APT.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+    CardBox{Text("ПАМЯТЬ УСТРОЙСТВА",color=EwMuted,style=MaterialTheme.typography.labelSmall);Text("${formatGiB(context.filesDir.usableSpace)} ГБ свободно в разделе приложения",color=EwText,fontFamily=FontFamily.Monospace)}
+    Button(onClick=onInstall,enabled=linux.engineAvailable(),modifier=Modifier.fillMaxWidth().height(54.dp)){Text(if(installed)"Продолжить с установленным Debian" else "Установить выбранный комплект")}
+    if(!linux.engineAvailable())Text("В APK отсутствует PRoot engine для этой архитектуры.",color=EwError)
+   }
+   1->{
+    Text("Установка Linux",style=MaterialTheme.typography.headlineMedium,color=EwText)
+    Text(if(installed)"Debian уже установлен. Существующая среда сохранена — повторная загрузка не выполняется." else "Устанавливается выбранный Debian-комплект. Здесь отображаются только сообщения реального установщика.",color=EwMuted)
+    CardBox{
+     Text("DEBIAN · ARM64 · PRoot",color=EwAmber,style=MaterialTheme.typography.labelSmall)
+     Text(when(state.profile){"standard"->"СТАНДАРТНЫЙ · 500 МБ";"extended"->"РАСШИРЕННЫЙ · 1 ГБ";else->"МИНИМАЛЬНЫЙ · 250 МБ"},color=EwText,style=MaterialTheme.typography.titleMedium)
+     if(installed){Text("УСТАНОВЛЕНО",color=EwOk,style=MaterialTheme.typography.headlineSmall);LinearProgressIndicator(progress={1f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
+     else if(state.installBusy){Text("${state.installPercent}%",color=EwText,style=MaterialTheme.typography.headlineLarge,fontFamily=FontFamily.Monospace);LinearProgressIndicator(progress={state.installPercent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
+     else Text("Ожидание установщика",color=EwMuted)
+     Text(state.installProgress,color=EwText,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
     }
-    var factIndex by remember { mutableStateOf(0) }
-    LaunchedEffect(state.installBusy) {
-        while (state.installBusy) {
-            kotlinx.coroutines.delay(4500)
-            factIndex = (factIndex + 1) % installationFacts.size
-        }
+    if(installed&&!state.installBusy)Button(onClick={onStep(2)},modifier=Modifier.fillMaxWidth().height(52.dp)){Text("Продолжить")}
+    else if(!state.installBusy&&state.installProgress.startsWith("Ошибка:"))OutlinedButton(onClick=onRetry,modifier=Modifier.fillMaxWidth()){Text("Вернуться к выбору")}
+   }
+   2->{
+    Text("Дополнительные инструменты",style=MaterialTheme.typography.headlineMedium,color=EwText)
+    Text("Этот этап необязательный. Выбери пакеты, которые ИИ сможет использовать в Linux-компьютере.",color=EwMuted)
+    extraCatalog.forEach{item->CardBox{Row(verticalAlignment=Alignment.CenterVertically){
+     Checkbox(checked=item.id in state.extras,onCheckedChange={onToggleExtra(item.id)},colors=CheckboxDefaults.colors(checkedColor=EwAmber))
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+      Text(item.title,color=EwText,style=MaterialTheme.typography.titleMedium);Text(item.description,color=EwMuted,style=MaterialTheme.typography.bodySmall);Text(item.requirements,color=EwWarn,style=MaterialTheme.typography.labelSmall)
+     }
+    }}}
+    if(state.extraMessage.isNotBlank())Text(state.extraMessage,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+     OutlinedButton(onClick=onStart,enabled=!state.extraBusy,modifier=Modifier.weight(1f).height(52.dp)){Text("Пропустить")}
+     Button(onClick=onInstallExtras,enabled=!state.extraBusy,modifier=Modifier.weight(1f).height(52.dp)){Text(if(state.extraBusy)"Установка…" else if(state.extras.isEmpty())"Продолжить" else "Установить")}
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(3) { index -> Box(Modifier.weight(1f).height(3.dp).background(if (index <= state.setupStep) EwAmber else EwBorder, RoundedCornerShape(4.dp))) }
-        }
-        Spacer(Modifier.height(20.dp))
-        when (state.setupStep) {
-            0 -> {
-                Text("Собери среду ИИ", style = MaterialTheme.typography.headlineMedium, color = EwText)
-                Text("Выбери один базовый комплект. Установка Linux обязательна; дополнительные инструменты можно будет пропустить.", color = EwMuted)
-                Spacer(Modifier.height(8.dp))
-                ProfileChoice("Минимальный", "250 МБ", "Лёгкая среда для базовых задач", state.profile == "minimal", { onProfile("minimal") },
-                    listOf("Debian ARM64 userspace", "APT, сеть, сертификаты и базовая оболочка", "curl, wget и сетевые инструменты"),
-                    listOf("Без компиляторов и языковых сред", "Для разработки потребуются дополнительные пакеты"))
-                ProfileChoice("Стандартный", "500 МБ", "Оптимальный баланс возможностей и размера", state.profile == "standard", { onProfile("standard") },
-                    listOf("Всё из минимального комплекта", "Диагностика процессов и сети", "Архиваторы и файловые утилиты"),
-                    listOf("Нет крупных сред разработки", "Занимает больше места, чем минимальный"))
-                ProfileChoice("Расширенный", "1 ГБ", "Расширенная системная база", state.profile == "extended", { onProfile("extended") },
-                    listOf("Всё из стандартного комплекта", "Дополнительные системные инструменты", "Расширенная диагностика и обслуживание"),
-                    listOf("Требует больше диска и времени", "Инструменты разработки всё ещё выбираются отдельно"))
-                Text("Указан ориентировочный размер комплекта. Фактическое место зависит от Debian, архитектуры и зависимостей APT.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                CardBox(Modifier.fillMaxWidth()) {
-                    Text("ХРАНИЛИЩЕ УСТРОЙСТВА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-                    Text("${formatGiB(context.filesDir.usableSpace)} ГБ доступно", color = EwText, fontFamily = FontFamily.Monospace)
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onInstall, enabled = !state.installBusy && linux.engineAvailable(), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.installBusy) "Установка…" else "Установить комплект")
-                }
-                if (!linux.engineAvailable()) Text("PRoot engine отсутствует в этой сборке.", color = EwError)
-                if (state.installBusy || state.installProgress != "Ожидание") {
-                    Spacer(Modifier.height(8.dp)); LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth())
-                    Text(state.installProgress, fontFamily = FontFamily.Monospace, color = EwMuted)
-                }
-            }
-            1 -> {
-                Text("Установка Linux", style = MaterialTheme.typography.headlineSmall, color = EwText)
-                Text(if (linux.isInstalled()) "Debian уже установлен на устройстве. Существующая Linux-среда будет сохранена; повторное скачивание не требуется." else "Устанавливается выбранная Debian-среда. Приложение перейдёт дальше после реального завершения установки.", color = EwMuted)
-                CardBox(Modifier.fillMaxWidth()) {
-                    Text(when (state.profile) { "standard" -> "СТАНДАРТНЫЙ · 500 МБ"; "extended" -> "РАСШИРЕННЫЙ · 1 ГБ"; else -> "МИНИМАЛЬНЫЙ · 250 МБ" }, color = EwAmber, style = MaterialTheme.typography.labelLarge)
-                    if (linux.isInstalled()) {
-                        Text("УСТАНОВЛЕНО", color = EwOk, style = MaterialTheme.typography.titleLarge)
-                    } else if (state.installPercent > 0) {
-                        Text(state.installPercent.toString() + "%", style = MaterialTheme.typography.headlineLarge, color = EwText)
-                        LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
-                    } else {
-                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
-                    }
-                    Text(state.installProgress, color = EwText)
-                    Text("Ход установки обновляется по сообщениям Linux installer. Скорость сети не показывается, если установщик не предоставляет достоверное значение.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-                }
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("ИНТЕРЕСНЫЙ ФАКТ · ${factIndex + 1}/50", color = EwAmber, style = MaterialTheme.typography.labelSmall)
-                        Text(installationFacts[factIndex], color = EwText, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-                if (linux.isInstalled() && !state.installBusy) {
-                    Button(onClick = { onStep(2) }, modifier = Modifier.fillMaxWidth()) { Text("Продолжить к дополнительным инструментам") }
-                } else if (!state.installBusy && state.installProgress.startsWith("Ошибка:")) {
-                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к выбору комплекта") }
-                }
-            }
-            2 -> {
-                Text("Дополнительные инструменты", style = MaterialTheme.typography.headlineSmall)
-                Text("Выберите нужное. Все пакеты загружаются из Debian APT; можно пропустить этот шаг.", color = EwMuted)
-                extraCatalog.forEach { item ->
-                    CardBox {
-                        Row(verticalAlignment = Alignment.Top) {
-                            Checkbox(checked = item.id in state.extras, onCheckedChange = { onToggleExtra(item.id) })
-                            Column(Modifier.weight(1f)) {
-                                Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                Text(item.description, color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                                Text("Размер загрузки и место после установки рассчитывает APT по текущим репозиториям и зависимостям.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-                                Text(item.requirements, color = EwWarn, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-                Text("Оценка выбранного объёма зависит от зависимостей APT; точный расчёт покажет установщик.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                if (state.extraMessage.isNotBlank()) Text(state.extraMessage, color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onStart, enabled = !state.extraBusy, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Пропустить") }
-                    Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Скачать выбранное") }
-                }
-            }
-            4 -> {
-                Text("Установка инструментов", style = MaterialTheme.typography.headlineSmall, color = EwText)
-                Text("APT устанавливает выбранные пакеты и их зависимости. Не закрывайте приложение до завершения.", color = EwMuted)
-                CardBox(Modifier.fillMaxWidth()) {
-                    Text("DEBIAN APT · УСТАНОВКА", color = EwAmber, style = MaterialTheme.typography.labelLarge)
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
-                    Text(state.extraMessage.ifBlank { "Ожидание установщика…" }, color = EwText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                    Text("Прогресс и скорость не выдумываются: пакетный установщик в текущей реализации возвращает текстовый результат после завершения.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-            else -> {
-                Text("Настройка завершена", style = MaterialTheme.typography.headlineSmall)
-                Text("Все обязательные этапы пройдены.", color = EwMuted)
-                Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Открыть EMPTY WORLD") }
-            }
-        }
-    }
+   }
+   4->{
+    Text("Установка инструментов",style=MaterialTheme.typography.headlineMedium,color=EwText)
+    CardBox{Text("DEBIAN APT",color=EwAmber,style=MaterialTheme.typography.labelSmall);LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder);Text(state.extraMessage.ifBlank{"Ожидание APT…"},color=EwText,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall);Text("APT сообщает результат после завершения. Процент и скорость здесь не имитируются.",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
+   }
+   else->{Text("Настройка завершена",style=MaterialTheme.typography.headlineMedium,color=EwText);Button(onClick=onStart,modifier=Modifier.fillMaxWidth()){Text("Открыть EMPTY WORLD")}}
+  }
+ }
 }
 
 @Composable
-private fun ProfileChoice(title: String, size: String, subtitle: String, selected: Boolean, onClick: () -> Unit, features: List<String>, cons: List<String>) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF211D15) else Color(0xFF121212)),
-        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) EwAmber else Color(0xFF292929))
-    ) {
-        Column(Modifier.padding(16.dp).heightIn(min = 150.dp, max = 235.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = selected, onClick = onClick)
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(subtitle, color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                }
-                Text(size, fontFamily = FontFamily.Monospace, color = EwAmber)
-            }
-            Text("ХАРАКТЕРИСТИКИ", color = EwOk, style = MaterialTheme.typography.labelSmall)
-            features.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-            Spacer(Modifier.height(6.dp))
-            Text("МИНУСЫ", color = EwWarn, style = MaterialTheme.typography.labelSmall)
-            cons.forEach { Text("– $it", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
-        }
-    }
+private fun ProfileChoice(title:String,size:String,subtitle:String,selected:Boolean,onClick:()->Unit,features:List<String>,cons:List<String>){
+ Card(modifier=Modifier.fillMaxWidth().clickable(onClick=onClick),shape=RoundedCornerShape(18.dp),
+  colors=CardDefaults.cardColors(containerColor=if(selected)EwSelected else EwCard),
+  border=androidx.compose.foundation.BorderStroke(if(selected)1.5.dp else 1.dp,if(selected)EwAmber else EwBorder)){
+  Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Row(verticalAlignment=Alignment.CenterVertically){
+    RadioButton(selected=selected,onClick=onClick,colors=RadioButtonDefaults.colors(selectedColor=EwAmber))
+    Column(Modifier.weight(1f)){Text(title,color=EwText,style=MaterialTheme.typography.titleMedium);Text(subtitle,color=EwMuted,style=MaterialTheme.typography.bodySmall)}
+    Text(size,color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.titleMedium)
+   }
+   features.forEach{Text("✓  $it",color=EwOk,style=MaterialTheme.typography.bodySmall)}
+   cons.forEach{Text("—  $it",color=EwMuted,style=MaterialTheme.typography.bodySmall)}
+  }
+ }
 }
 
 @Composable
