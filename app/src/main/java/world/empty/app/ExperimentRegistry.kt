@@ -41,7 +41,7 @@ class ExperimentRegistry(context: Context) {
             val item = array.optJSONObject(i) ?: return@mapNotNull null
             val id = item.optString("id")
             if (id.isBlank()) null else ExperimentRecord(id, item.optString("name", "Эксперимент"),
-                item.optString("model", GeminiApi.MODEL_ID), item.optLong("created"))
+                item.optString("model", ""), item.optLong("created"))
         }
     }
     fun add(name: String, modelId: String): ExperimentRecord {
