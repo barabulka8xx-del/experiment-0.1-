@@ -51,6 +51,8 @@ class ApiKeyStore(context: Context, namespace: String = "default") {
     }
 }
 
+data class GeminiChatResult(val text: String, val inputTokens: Long, val outputTokens: Long)
+
 data class GeminiModelInfo(
     val id: String,
     val displayName: String,
@@ -114,7 +116,7 @@ object GeminiApi {
         model.copy(version = root.optString("modelVersion", model.version))
     }
 
-    suspend fun chat(apiKey: String, modelId: String, history: List<String>): String = withContext(Dispatchers.IO) {
+    suspend fun chat(apiKey: String, modelId: String, history: List<String>): GeminiChatResult = withContext(Dispatchers.IO) {
         require(apiKey.isNotBlank()) { "Сначала сохраните API-ключ." }
         val normalizedId = modelId.trim().removePrefix("models/")
         require(normalizedId.isNotBlank()) { "Не выбрана модель Gemini." }
@@ -135,9 +137,12 @@ object GeminiApi {
             ?: throw IllegalStateException("Gemini API вернул HTTP 200 без массива candidates.")
         if (candidates.length() == 0) throw IllegalStateException("Gemini API не вернул ответ-кандидат.")
         val parts = candidates.getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-        (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
+        val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
             .filter { it.isNotBlank() }.joinToString("\n")
             .ifBlank { "Модель вернула пустой текстовый ответ." }
+        val usage = response.optJSONObject("usageMetadata")
+        GeminiChatResult(text, usage?.optLong("promptTokenCount", 0L) ?: 0L,
+            usage?.optLong("candidatesTokenCount", 0L) ?: 0L)
     }
 
     private fun apiError(operation: String, code: Int, body: String): IllegalStateException {
