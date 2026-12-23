@@ -41,16 +41,16 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val EwBg = Color(0xFF0A0C0F)
-private val EwCard = Color(0xFF12161C)
-private val EwSelected = Color(0xFF171D26)
-private val EwAmber = Color(0xFFE3B341)
-private val EwBorder = Color(0xFF222832)
+private val EwBg = Color(0xFF0B0D10)
+private val EwCard = Color(0xFF14181F)
+private val EwSelected = Color(0xFF1A2029)
+private val EwAmber = Color(0xFFFFB020)
+private val EwBorder = Color(0x12FFFFFF)
 private val EwText = Color(0xFFF0F4F8)
 private val EwMuted = Color(0xFF8B949E)
-private val EwWarn = Color(0xFFD29922)
-private val EwOk = Color(0xFF3FB950)
-private val EwError = Color(0xFFF85149)
+private val EwWarn = Color(0xFFFFB020)
+private val EwOk = Color(0xFF00E5FF)
+private val EwError = Color(0xFFFF4D5E)
 
 private enum class MainTab { EXPERIMENT, SETTINGS }
 private enum class ExperimentView { PC, CHAT, MAX, JOURNAL }
@@ -87,8 +87,8 @@ private class UiStateStore {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 10, 13)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 10, 13)
+        window.statusBarColor = android.graphics.Color.rgb(11, 13, 16)
+        window.navigationBarColor = android.graphics.Color.rgb(11, 13, 16)
         window.decorView.systemUiVisibility = 0
         val root = File(filesDir, "empty-world").apply { mkdirs() }
         val budget = StorageBudget(root, listOf(cacheDir))
@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
                 Surface(
                     Modifier.fillMaxSize().background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Color(0xFF0B0D11), EwBg, Color(0xFF080A0D))
+                            listOf(EwBg, EwBg, EwBg)
                         )
                     ),
                     color = Color.Transparent
@@ -449,11 +449,11 @@ private fun ProfileChoice(title: String, size: String, subtitle: String, selecte
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = if (selected) EwSelected else EwCard),
-        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) EwAmber else EwBorder)
+        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF00E5FF) else EwBorder)
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = selected, onClick = onClick)
+                RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = Color(0xFF00E5FF)))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(subtitle, color = EwMuted, style = MaterialTheme.typography.bodySmall)
