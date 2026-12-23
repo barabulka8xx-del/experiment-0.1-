@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(8, 10, 13)
         window.decorView.systemUiVisibility = 0
         val root = File(filesDir, "empty-world").apply { mkdirs() }
-        val budget = StorageBudget(root)
+        val budget = StorageBudget(root, listOf(cacheDir))
         setContent {
             val store = remember { UiStateStore() }
             val state by store.state.collectAsState()
