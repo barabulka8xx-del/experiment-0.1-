@@ -429,91 +429,82 @@ private fun ProfileChoice(title:String,size:String,subtitle:String,selected:Bool
 
 @Composable
 private fun MainShell(
-    experimentId: String, state: UiState, usedBytes: Long, limitBytes: Long, onTab: (MainTab) -> Unit, onView: (ExperimentView) -> Unit,
-    onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, onMaxSend: () -> Unit,
-    onKey: (String) -> Unit, onVisible: (Boolean) -> Unit, onModel: (String) -> Unit, onCheckApi: () -> Unit,
-    onDeleteKey: () -> Unit, apiConnected: Boolean, onRefreshReadiness: () -> Unit,
-    onExtraAction: (String, String) -> Unit, installedPackages: Set<String>, linuxInstalled: Boolean,
-    readiness: String, onLaunchAgent: () -> Unit, onRestartSetup: () -> Unit
-) {
-    Column(Modifier.fillMaxSize().background(EwBg).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
-                Text(if (state.tab == MainTab.EXPERIMENT) "V0.58 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            }
-            if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = EwAmber) }
-            Text("●  ${if (linuxInstalled) "LINUX READY" else "LINUX OFF"}", color = if (linuxInstalled) EwOk else EwError, style = MaterialTheme.typography.labelSmall)
-        }
-        HorizontalDivider(color = EwBorder)
-        Box(Modifier.weight(1f)) {
-            if (state.tab == MainTab.EXPERIMENT) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    TelemetryPanel(experimentId)
-                    Spacer(Modifier.height(12.dp))
-                    ScrollableTabRow(selectedTabIndex = state.experimentView.ordinal, containerColor = EwBg, contentColor = EwAmber, edgePadding = 0.dp) {
-                        listOf("Экран ПК ИИ", "Чат", "MAX", "Журнал").forEachIndexed { i, title ->
-                            Tab(selected = state.experimentView.ordinal == i, onClick = { onView(ExperimentView.values()[i]) }, text = { Text(title, maxLines = 1) })
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    AnimatedContent(targetState = state.experimentView, label = "experiment-view") { selectedView ->
-                        when (selectedView) {
-                            ExperimentView.PC -> PcObserver(experimentId)
-                            ExperimentView.CHAT -> ChatPanel(state, onDraft, onSender, onSend, apiConnected)
-                            ExperimentView.MAX -> MaxPanel(state, onDraft, onSender, onMaxSend)
-                            ExperimentView.JOURNAL -> JournalPanel(experimentId)
-                        }
-                    }
-                }
-            } else {
-                SettingsPanel(
-                    experimentId, state, usedBytes, limitBytes, onKey, onVisible, onModel, onCheckApi, onDeleteKey,
-                    onRefreshReadiness, onExtraAction, installedPackages, linuxInstalled, readiness, onRestartSetup
-                )
-            }
-        }
-        NavigationBar(containerColor = EwCard, contentColor = EwText, tonalElevation = 8.dp) {
-            NavigationBarItem(selected = state.tab == MainTab.EXPERIMENT, onClick = { onTab(MainTab.EXPERIMENT) },
-                icon = { Icon(Icons.Outlined.Science, contentDescription = null) }, label = { Text("Эксперименты") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
-                    indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
-            NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
-                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) }, label = { Text("Настройки") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
-                    indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
-        }
+ experimentId:String,state:UiState,usedBytes:Long,limitBytes:Long,onTab:(MainTab)->Unit,onView:(ExperimentView)->Unit,
+ onDraft:(String)->Unit,onSender:(String)->Unit,onSend:()->Unit,onMaxSend:()->Unit,
+ onKey:(String)->Unit,onVisible:(Boolean)->Unit,onModel:(String)->Unit,onCheckApi:()->Unit,
+ onDeleteKey:()->Unit,apiConnected:Boolean,onRefreshReadiness:()->Unit,
+ onExtraAction:(String,String)->Unit,installedPackages:Set<String>,linuxInstalled:Boolean,
+ readiness:String,onLaunchAgent:()->Unit,onRestartSetup:()->Unit
+){
+ Column(Modifier.fillMaxSize().background(EwBg).statusBarsPadding().navigationBarsPadding()){
+  Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    Text("EMPTY WORLD",color=EwAmber,style=MaterialTheme.typography.titleLarge)
+    Text(if(state.tab==MainTab.EXPERIMENT)"ВИРТУАЛЬНЫЙ КОМПЬЮТЕР · ОДИН ИИ" else "КОНФИГУРАЦИЯ СИСТЕМЫ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+   }
+   Surface(color=EwCard,shape=RoundedCornerShape(30.dp),border=androidx.compose.foundation.BorderStroke(1.dp,EwBorder)){
+    Text("0.6",Modifier.padding(horizontal=13.dp,vertical=7.dp),color=EwAmber,fontFamily=FontFamily.Monospace)
+   }
+  }
+  HorizontalDivider(color=EwBorder)
+  Box(Modifier.weight(1f)){
+   if(state.tab==MainTab.EXPERIMENT){
+    Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=12.dp)){
+     TelemetryPanel(experimentId)
+     Spacer(Modifier.height(12.dp))
+     ScrollableTabRow(selectedTabIndex=state.experimentView.ordinal,containerColor=EwBg,contentColor=EwAmber,edgePadding=0.dp,divider={HorizontalDivider(color=EwBorder)}){
+      listOf("Компьютер","Переписка","MAX","История").forEachIndexed{i,label->Tab(selected=state.experimentView.ordinal==i,onClick={onView(ExperimentView.values()[i])},text={Text(label,maxLines=1)})}
+     }
+     Spacer(Modifier.height(10.dp))
+     AnimatedContent(targetState=state.experimentView,label="ew-main-content"){view->
+      when(view){
+       ExperimentView.PC->PcObserver(experimentId)
+       ExperimentView.CHAT->ChatPanel(state,onDraft,onSender,onSend,apiConnected)
+       ExperimentView.MAX->MaxPanel(state,onDraft,onSender,onMaxSend)
+       ExperimentView.JOURNAL->JournalPanel(experimentId)
+      }
+     }
     }
+   }else SettingsPanel(experimentId,state,usedBytes,limitBytes,onKey,onVisible,onModel,onCheckApi,onDeleteKey,onRefreshReadiness,onExtraAction,installedPackages,linuxInstalled,readiness,onRestartSetup)
+  }
+  NavigationBar(containerColor=EwCard,contentColor=EwText,tonalElevation=0.dp){
+   NavigationBarItem(selected=state.tab==MainTab.EXPERIMENT,onClick={onTab(MainTab.EXPERIMENT)},icon={Icon(Icons.Outlined.Science,null)},label={Text("Компьютер")},
+    colors=NavigationBarItemDefaults.colors(selectedIconColor=EwAmber,selectedTextColor=EwAmber,indicatorColor=EwSelected,unselectedIconColor=EwMuted,unselectedTextColor=EwMuted))
+   NavigationBarItem(selected=state.tab==MainTab.SETTINGS,onClick={onTab(MainTab.SETTINGS)},icon={Icon(Icons.Outlined.Settings,null)},label={Text("Настройки")},
+    colors=NavigationBarItemDefaults.colors(selectedIconColor=EwAmber,selectedTextColor=EwAmber,indicatorColor=EwSelected,unselectedIconColor=EwMuted,unselectedTextColor=EwMuted))
+  }
+ }
 }
 
 @Composable
-private fun TelemetryPanel(experimentId: String) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("empty_world_experiment_$experimentId", 0) }
-    val keyStore = remember(experimentId) { ApiKeyStore(context, experimentId) }
-    val meter = remember(experimentId) { ResourceMeter(context, experimentId) }
-    var snapshot by remember { mutableStateOf(meter.snapshot()) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); snapshot = meter.snapshot() } }
-    CardBox {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("АГЕНТ · ФАКТИЧЕСКИЕ ТОКЕНЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-                Text("${snapshot.dailyInputTokens + snapshot.dailyOutputTokens} токенов", fontFamily = FontFamily.Monospace)
-                Text("Остаток локального бюджета: ${snapshot.remainingTokens}", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("БАТАРЕЯ · ВИРТУАЛЬНАЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-                Text("${snapshot.chargePercent}%", color = EwAmber, fontFamily = FontFamily.Monospace)
-                val sleep = prefs.getLong("sleep_until", 0L) > System.currentTimeMillis()
-                val agentState = when { sleep -> "Сон"; !keyStore.hasKey() -> "Нет API-ресурса"; snapshot.chargePercent < 20 -> "Экономия"; prefs.getBoolean("auto_resume", false) -> "Работа"; else -> "Ожидание" }
-                Text("АГЕНТ · $agentState", color = EwAmber, style = MaterialTheme.typography.labelSmall)
-                Text("ОБРАЗ МИРА · ОЦЕНКА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        LinearProgressIndicator({ snapshot.chargePercent / 100f }, Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
-        Text("Запросы за минуту: ${snapshot.requestsLastMinute}/8 · шаги сегодня: ${snapshot.stepsToday}", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-        Text("Статус агента берётся из журнала; виртуальная батарея не является телеметрией физической солнечной панели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-    }
+private fun TelemetryPanel(experimentId:String){
+ val context=LocalContext.current
+ val prefs=remember(experimentId){context.getSharedPreferences("empty_world_experiment_$experimentId",0)}
+ val keyStore=remember(experimentId){ApiKeyStore(context,experimentId)}
+ val meter=remember(experimentId){ResourceMeter(context,experimentId)}
+ var snapshot by remember{mutableStateOf(meter.snapshot())}
+ LaunchedEffect(experimentId){while(true){kotlinx.coroutines.delay(2500);snapshot=meter.snapshot()}}
+ val sleeping=prefs.getLong("sleep_until",0L)>System.currentTimeMillis()
+ val status=when{sleeping->"СОН";!keyStore.hasKey()->"НЕТ API";snapshot.chargePercent<20->"ЭКОНОМИЯ";prefs.getBoolean("auto_resume",false)->"РАБОТАЕТ";else->"ОЖИДАНИЕ"}
+ CardBox{
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    Text("СОСТОЯНИЕ СИСТЕМЫ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+    Text(status,color=if(status=="РАБОТАЕТ")EwOk else EwAmber,style=MaterialTheme.typography.titleMedium)
+    Text("Один автономный агент · V1",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+   }
+   Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){
+    Text("ВИРТУАЛЬНЫЙ ЗАРЯД",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+    Text("${snapshot.chargePercent}%",color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.headlineMedium)
+   }
+  }
+  LinearProgressIndicator(progress={snapshot.chargePercent/100f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+   Text("${snapshot.dailyInputTokens+snapshot.dailyOutputTokens} / ${snapshot.budgetTokens} токенов сегодня",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+   Text("${snapshot.stepsToday} шагов",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+  }
+  Text("Локальный бюджет и виртуальная батарея — внутренняя модель мира, не квоты Google и не физическая телеметрия.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+ }
 }
 
 @Composable
@@ -593,60 +584,68 @@ private fun PcObserver(experimentId: String) {
 }
 
 @Composable
-private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit, apiConnected: Boolean) {
-    Column(Modifier.fillMaxSize().imePadding()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
-            FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.messages.isEmpty()) item { Text("Переписка пока пуста.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
-            items(state.messages) { line -> CardBox { Text(line) } }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Сообщение") }, singleLine = true, enabled = !state.chatBusy)
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = onSend, enabled = state.draft.isNotBlank() && !state.chatBusy) { Text(if (state.chatBusy) "ИИ…" else "Отправить") }
-        }
-        Text(if (apiConnected) "Сообщение человека отправляется выбранной моделью Gemini; переписка сохраняется локально." else "Без API чат остаётся локальным журналом; подключите ключ, чтобы ИИ отвечал.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-    }
+private fun ChatPanel(state:UiState,onDraft:(String)->Unit,onSender:(String)->Unit,onSend:()->Unit,apiConnected:Boolean){
+ Column(Modifier.fillMaxSize().imePadding(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("ЛИЧНАЯ ПЕРЕПИСКА",color=EwText,style=MaterialTheme.typography.titleMedium);Text("Диалог с моделью эксперимента",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
+   Surface(color=if(apiConnected)EwSelected else EwCard,shape=RoundedCornerShape(30.dp)){Text(if(apiConnected)"API ONLINE" else "LOCAL",Modifier.padding(horizontal=10.dp,vertical=6.dp),color=if(apiConnected)EwOk else EwMuted,style=MaterialTheme.typography.labelSmall)}
+  }
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   FilterChip(selected=state.sender=="Человек",onClick={onSender("Человек")},label={Text("Человек")})
+   FilterChip(selected=state.sender=="ИИ",onClick={onSender("ИИ")},label={Text("ИИ")})
+  }
+  LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=6.dp)){
+   if(state.messages.isEmpty())item{CardBox{Text("Переписка пока пуста",color=EwText);Text("Напиши сообщение, чтобы начать диалог.",color=EwMuted,style=MaterialTheme.typography.bodySmall)}}
+   items(state.messages){line->CardBox{Text(line,color=EwText,style=MaterialTheme.typography.bodyMedium)}}
+   if(state.chatBusy)item{Text("ИИ формирует ответ…",color=EwAmber,style=MaterialTheme.typography.labelSmall)}
+  }
+  Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(value=state.draft,onValueChange=onDraft,modifier=Modifier.weight(1f),placeholder={Text("Сообщение…")},singleLine=true,enabled=!state.chatBusy,shape=RoundedCornerShape(16.dp))
+   Button(onClick=onSend,enabled=state.draft.isNotBlank()&&!state.chatBusy,shape=RoundedCornerShape(14.dp)){Text("Отправить")}
+  }
+  Text(if(apiConnected)"Сообщения человека передаются выбранной модели Gemini. История сохраняется локально." else "Без API сообщения сохраняются локально, но автоматический ответ модели недоступен.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+ }
 }
 
 @Composable
-private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit) {
-    Column(Modifier.fillMaxSize().imePadding()) {
-        Text("MAX · СИМУЛЯЦИЯ", color = EwAmber, style = MaterialTheme.typography.labelLarge)
-        Text("Приложение MAX установлено на компьютере ИИ. Сообщения видит та же модель, которая управляет компьютером.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
-        Text("Все аккаунты и сообщения вымышлены. Локальная симуляция.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
-            FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            if (state.maxMessages.isEmpty()) item { Text("Входящих сообщений пока нет. Это локальный мессенджер компьютера ИИ.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
-            items(state.maxMessages) { line -> CardBox { Text(line) } }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(state.draft, onDraft, Modifier.weight(1f), placeholder = { Text("Сообщение в MAX") }, singleLine = true)
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = onSend, enabled = state.draft.isNotBlank()) { Text("Отправить") }
-        }
-    }
+private fun MaxPanel(state:UiState,onDraft:(String)->Unit,onSender:(String)->Unit,onSend:()->Unit){
+ Column(Modifier.fillMaxSize().imePadding(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  CardBox{
+   Row(verticalAlignment=Alignment.CenterVertically){
+    Column(Modifier.weight(1f)){Text("MAX",color=EwAmber,style=MaterialTheme.typography.headlineSmall);Text("МЕССЕНДЖЕР ВНУТРИ ВИРТУАЛЬНОГО ПК",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
+    Text("LOCAL",color=EwOk,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall)
+   }
+   Text("Это вымышленное приложение компьютера ИИ. Входящие сообщения видит та же единственная модель, которая управляет компьютером.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+  }
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   FilterChip(selected=state.sender=="Человек",onClick={onSender("Человек")},label={Text("От человека")})
+   FilterChip(selected=state.sender=="ИИ",onClick={onSender("ИИ")},label={Text("От ИИ")})
+  }
+  LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp),contentPadding=PaddingValues(vertical=4.dp)){
+   if(state.maxMessages.isEmpty())item{CardBox{Text("Нет сообщений",color=EwText);Text("Отправь первое сообщение в локальный MAX.",color=EwMuted,style=MaterialTheme.typography.bodySmall)}}
+   items(state.maxMessages){line->CardBox{Text(line,color=EwText)}}
+  }
+  Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(value=state.draft,onValueChange=onDraft,modifier=Modifier.weight(1f),placeholder={Text("Сообщение в MAX")},singleLine=true,shape=RoundedCornerShape(16.dp))
+   Button(onClick=onSend,enabled=state.draft.isNotBlank(),shape=RoundedCornerShape(14.dp)){Text("Отправить")}
+  }
+  Text("Сообщения локальные и не отправляются в реальные сервисы.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+ }
 }
 
 @Composable
-private fun JournalPanel(experimentId: String) {
-    val context = LocalContext.current
-    val prefs = remember(experimentId) { context.getSharedPreferences("empty_world_experiment_$experimentId", 0) }
-    var log by remember { mutableStateOf(prefs.getString("log", "") ?: "") }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); log = prefs.getString("log", "") ?: "" } }
-    Column(Modifier.fillMaxSize()) {
-        Text("ХРОНОЛОГИЯ ДЕЙСТВИЙ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-        CardBox(Modifier.weight(1f).fillMaxWidth()) {
-            Text(log.ifBlank { "Записей пока нет. Здесь появятся посещённые URL, наблюдения, приватные заметки, команды и расход API." },
-                fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-        }
-    }
+private fun JournalPanel(experimentId:String){
+ val context=LocalContext.current
+ val prefs=remember(experimentId){context.getSharedPreferences("empty_world_experiment_$experimentId",0)}
+ var log by remember{mutableStateOf(prefs.getString("log","")?:"")}
+ LaunchedEffect(experimentId){while(true){kotlinx.coroutines.delay(1500);log=prefs.getString("log","")?:""}}
+ Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Text("ЖУРНАЛ МИРА",color=EwText,style=MaterialTheme.typography.titleMedium)
+  Text("Наблюдения, переходы, решения агента и локальные заметки.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+  CardBox(Modifier.weight(1f).fillMaxWidth()){
+   Text(log.ifBlank{"История пока пуста. Записи появятся после запуска исследовательского цикла."},fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall,color=EwText)
+  }
+ }
 }
 
 @Composable
