@@ -88,7 +88,9 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
             }
             command.equals("/save", true) -> {
                 val note = observation.ifBlank { "Сохранено текущее состояние исследования." }
-                prefs.edit().putString("note:$currentUrl", note).apply()
+                prefs.edit().putString("note:$currentUrl", note).putString("saved_thought", observation)
+                    .putString("saved_task_state", "saved by /save; currentUrl=" + currentUrl)
+                    .putLong("saved_at", System.currentTimeMillis()).apply()
                 addLog("КОМАНДА /save · Приватная заметка: $note")
                 status = "ИИ сохранил заметку."
             }
@@ -293,6 +295,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) { AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(170.dp).padding(8.dp)) }
         Spacer(Modifier.height(8.dp))
         Text(status, style = MaterialTheme.typography.bodySmall)
+        Text("Ограничение Android: пробуждение по таймеру работает только пока процесс приложения жив; после остановки системы продолжение произойдёт при следующем открытии приложения.", color = EmptyWorldPalette.muted, style = MaterialTheme.typography.labelSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { prefs.edit().putBoolean("auto_resume", true).apply(); running = true },
                 enabled = !running && !apiKey.isNullOrBlank() && sleepUntil == 0L) { Text("Запустить / продолжить") }
