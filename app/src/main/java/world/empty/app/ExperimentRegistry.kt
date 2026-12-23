@@ -178,7 +178,7 @@ fun ExperimentHome(
                 selected = activeTab, onClick = onExperiments,
                 icon = { Icon(Icons.Outlined.Science, contentDescription = null) },
                 label = { Text("Эксперименты") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.gold, selectedTextColor = palette.gold,
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.cyan, selectedTextColor = palette.cyan,
                     indicatorColor = palette.elevated, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
             )
             NavigationBarItem(
