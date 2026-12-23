@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
@@ -362,6 +363,7 @@ private fun SetupWizard(
  val context=LocalContext.current
  val linux=remember(experimentId){LinuxEnvironment(context,experimentId)}
  val installed=linux.isInstalled()
+ val animatedInstallProgress by animateFloatAsState(targetValue=if(installed)1f else (state.installPercent.coerceIn(0,100)/100f),animationSpec=tween(420),label="linux-install-progress")
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
   .verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -394,7 +396,7 @@ private fun SetupWizard(
      Text("DEBIAN · ARM64 · PRoot",color=EwAmber,style=MaterialTheme.typography.labelSmall)
      Text(when(state.profile){"standard"->"СТАНДАРТНЫЙ · 500 МБ";"extended"->"РАСШИРЕННЫЙ · 1 ГБ";else->"МИНИМАЛЬНЫЙ · 250 МБ"},color=EwText,style=MaterialTheme.typography.titleMedium)
      if(installed){Text("УСТАНОВЛЕНО",color=EwOk,style=MaterialTheme.typography.headlineSmall);LinearProgressIndicator(progress={1f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
-     else if(state.installBusy&&state.installPercent>0){Text("${state.installPercent}%",color=EwText,style=MaterialTheme.typography.headlineLarge,fontFamily=FontFamily.Monospace);LinearProgressIndicator(progress={state.installPercent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
+     else if(state.installBusy&&state.installPercent>0){Text("${state.installPercent}%",color=EwText,style=MaterialTheme.typography.headlineLarge,fontFamily=FontFamily.Monospace);LinearProgressIndicator(progress={animatedInstallProgress},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
      else if(state.installBusy)LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)
      else Text("Ожидание установщика",color=EwMuted)
      Text(state.installProgress,color=EwText,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
@@ -507,6 +509,7 @@ private fun TelemetryPanel(experimentId:String){
  val keyStore=remember(experimentId){ApiKeyStore(context,experimentId)}
  val meter=remember(experimentId){ResourceMeter(context,experimentId)}
  var snapshot by remember{mutableStateOf(meter.snapshot())}
+ val animatedCharge by animateFloatAsState(targetValue=snapshot.chargePercent.coerceIn(0,100)/100f,animationSpec=tween(650),label="virtual-charge")
  LaunchedEffect(experimentId){while(true){kotlinx.coroutines.delay(2500);snapshot=meter.snapshot()}}
  val sleeping=prefs.getLong("sleep_until",0L)>System.currentTimeMillis()
  val status=when{sleeping->"СОН";!keyStore.hasKey()->"НЕТ API";snapshot.chargePercent<20->"ЭКОНОМИЯ";prefs.getBoolean("auto_resume",false)->"РАБОТАЕТ";else->"ОЖИДАНИЕ"}
@@ -522,7 +525,7 @@ private fun TelemetryPanel(experimentId:String){
     Text("${snapshot.chargePercent}%",color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.headlineMedium)
    }
   }
-  LinearProgressIndicator(progress={snapshot.chargePercent/100f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)
+  LinearProgressIndicator(progress={animatedCharge},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
    Text("${snapshot.dailyInputTokens+snapshot.dailyOutputTokens} / ${snapshot.budgetTokens} токенов сегодня",color=EwMuted,style=MaterialTheme.typography.labelSmall)
    Text("${snapshot.stepsToday} шагов",color=EwMuted,style=MaterialTheme.typography.labelSmall)
