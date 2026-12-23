@@ -7,6 +7,7 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material.icons.Icons
@@ -41,16 +42,16 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val EwBg = Color(0xFF0A0C0F)
-private val EwCard = Color(0xFF12161C)
-private val EwSelected = Color(0xFF171D26)
-private val EwAmber = Color(0xFFE3B341)
-private val EwBorder = Color(0xFF222832)
+private val EwBg = Color(0xFF0B0D10)
+private val EwCard = Color(0xFF14181F)
+private val EwSelected = Color(0xFF1A2029)
+private val EwAmber = Color(0xFFFFB020)
+private val EwBorder = Color(0x12FFFFFF)
 private val EwText = Color(0xFFF0F4F8)
 private val EwMuted = Color(0xFF8B949E)
-private val EwWarn = Color(0xFFD29922)
-private val EwOk = Color(0xFF3FB950)
-private val EwError = Color(0xFFF85149)
+private val EwWarn = Color(0xFFFFB020)
+private val EwOk = Color(0xFF00E5FF)
+private val EwError = Color(0xFFFF4D5E)
 
 private enum class MainTab { EXPERIMENT, SETTINGS }
 private enum class ExperimentView { PC, CHAT, MAX, JOURNAL }
@@ -76,7 +77,7 @@ private data class UiState(
     val extraBusy: Boolean = false,
     val extraMessage: String = "",
     val readiness: String = "",
-    val selectedModel: String = GeminiApi.MODEL_ID
+    val selectedModel: String = ""
 )
 
 private class UiStateStore {
@@ -87,11 +88,11 @@ private class UiStateStore {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 10, 13)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 10, 13)
+        window.statusBarColor = android.graphics.Color.rgb(11, 13, 16)
+        window.navigationBarColor = android.graphics.Color.rgb(11, 13, 16)
         window.decorView.systemUiVisibility = 0
         val root = File(filesDir, "empty-world").apply { mkdirs() }
-        val budget = StorageBudget(root)
+        val budget = StorageBudget(root, listOf(cacheDir))
         setContent {
             val store = remember { UiStateStore() }
             val state by store.state.collectAsState()
@@ -108,6 +109,7 @@ class MainActivity : ComponentActivity() {
             val keyStore = remember(experimentKey) { ApiKeyStore(context, experimentKey) }
             val prefs = remember(experimentKey) { context.getSharedPreferences("empty_world_experiment_$experimentKey", 0) }
             val modelPrefs = remember(experimentKey) { context.getSharedPreferences("empty_world_model_info_$experimentKey", 0) }
+            val baseProfileReady = linux.isInstalled() && (prefs.contains("linux_profile") || prefs.getBoolean("setup_complete", false))
 
             LaunchedEffect(activeExperimentId) {
                 if (activeExperimentId.isBlank()) return@LaunchedEffect
@@ -117,14 +119,24 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) { emptyList() }
                 store.change { it.copy(messages = saved, readiness = linux.readinessReport(), selectedModel = modelPrefs.getString("id", it.selectedModel) ?: it.selectedModel,
                     apiMessage = if (keyStore.hasKey()) "API-ключ уже сохранён в Android Keystore." else "Подключите API для запуска одного ИИ.") }
-                if (linux.isInstalled()) store.change { it.copy(setupStep = 3) }
+                if (linux.isInstalled() && prefs.getBoolean("setup_complete", false) && !prefs.contains("linux_profile")) {
+                    prefs.edit().putString("linux_profile", "legacy").apply()
+                }
+                val baseReady = linux.isInstalled() && (prefs.contains("linux_profile") || prefs.getBoolean("setup_complete", false))
+                if (baseReady) {
+                    val complete = prefs.getBoolean("setup_complete", false)
+                    val seenCurrentSetup = prefs.getInt("setup_flow_version", 0) >= 69
+                    // Existing pre-0.69 installs get the three-screen setup once after upgrading.
+                    // The already-installed Debian rootfs is reused; subsequent launches skip it.
+                    store.change { it.copy(setupStep = if (!seenCurrentSetup) 0 else if (complete) 3 else 1) }
+                }
             }
 
             EmptyWorldTheme {
                 Surface(
                     Modifier.fillMaxSize().background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Color(0xFF0B0D11), EwBg, Color(0xFF080A0D))
+                            listOf(EwBg, EwBg, EwBg)
                         )
                     ),
                     color = Color.Transparent
@@ -140,7 +152,12 @@ class MainActivity : ComponentActivity() {
                             onSelect = { item ->
                                 activeExperimentId = item.id
                                 homeSettings = false
-                                store.change { it.copy(setupStep = if (LinuxEnvironment(context, item.id).isInstalled()) 3 else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
+                                val selectedLinux = LinuxEnvironment(context, item.id)
+                                val selectedPrefs = context.getSharedPreferences("empty_world_experiment_${item.id}", 0)
+                                val complete = selectedPrefs.getBoolean("setup_complete", false)
+                                val baseReady = selectedLinux.isInstalled() && (selectedPrefs.contains("linux_profile") || complete)
+                                val seenCurrentSetup = selectedPrefs.getInt("setup_flow_version", 0) >= 69
+                                store.change { it.copy(setupStep = if (!seenCurrentSetup) 0 else if (baseReady) { if (complete) 3 else 1 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
                                 scope.launch {
@@ -174,19 +191,42 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     store.change { it.copy(installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
                                     try {
+                                        if (linux.isInstalled()) {
+                                            if (!prefs.contains("linux_profile") && !prefs.getBoolean("setup_complete", false)) {
+                                                val recoveryPackages = basePackages(state.profile)
+                                                withContext(Dispatchers.IO) { linux.installPackages(recoveryPackages) }
+                                                prefs.edit().putString("linux_profile", state.profile).apply()
+                                            }
+                                            store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Существующий Debian использован; повторная загрузка не требуется.") }
+                                            return@launch
+                                        }
                                         linux.install { msg ->
                                             store.change { old -> old.copy(installProgress = msg,
                                                 installPercent = Regex("(\\d+)%").find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: old.installPercent) }
                                         }
                                         val pkgs = basePackages(state.profile)
                                         withContext(Dispatchers.IO) { linux.installPackages(pkgs) }
+                                        prefs.edit().putString("linux_profile", state.profile).apply()
                                         store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Базовый комплект установлен.") }
                                     } catch (e: Exception) {
                                         store.change { it.copy(installBusy = false, installProgress = "Ошибка: ${e.message ?: "неизвестно"}") }
                                     }
                                 }
                             },
-                            onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg) } },
+                            onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg, extraMessage = "") } },
+                            onPreviewExtras = {
+                                val selected = state.extras.toList()
+                                if (selected.isNotEmpty()) scope.launch {
+                                    store.change { it.copy(extraBusy = true, extraMessage = "APT dry-run: рассчитываем зависимости и объём…") }
+                                    try {
+                                        val packagesToPreview = selected.flatMap { if (it == "nano") listOf("nano", "vim") else listOf(it) }
+                                        val result = linux.previewInstallPackages(packagesToPreview)
+                                        store.change { it.copy(extraBusy = false, extraMessage = "ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT\n" + result.takeLast(2400)) }
+                                    } catch (e: Exception) {
+                                        store.change { it.copy(extraBusy = false, extraMessage = "Ошибка APT dry-run: " + (e.message ?: "неизвестно")) }
+                                    }
+                                }
+                            },
                             onInstallExtras = {
                                 val selected = state.extras.toList()
                                 if (selected.isEmpty()) store.change { it.copy(setupStep = 2, readiness = linux.readinessReport()) }
@@ -202,8 +242,14 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onRefresh = { store.change { it.copy(readiness = linux.readinessReport()) } },
-                            onStart = { store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) } },
-                            onRetry = { store.change { it.copy(setupStep = 0) } }
+                            onStart = {
+                                prefs.edit().putBoolean("setup_complete", true).putBoolean("setup_materials_seen", true)
+                                    .putInt("setup_flow_version", 69)
+                                    .putString("linux_profile", prefs.getString("linux_profile", state.profile) ?: state.profile).apply()
+                                store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) }
+                            },
+                            onRetry = { store.change { it.copy(setupStep = 0) } },
+                            linuxInstalled = baseProfileReady
                         )
                     } else if (state.agentConsole) {
                         ExperimentScreen(experimentId = activeExperimentId, onBack = { store.change { it.copy(agentConsole = false) } })
@@ -241,8 +287,13 @@ class MainActivity : ComponentActivity() {
                                         val modelId = modelPrefs.getString("id", state.selectedModel) ?: state.selectedModel
                                         scope.launch {
                                             try {
+                                                val meter = ResourceMeter(context, activeExperimentId)
+                                                val pacing = meter.millisUntilMinuteSlot()
+                                                if (pacing > 0L) kotlinx.coroutines.delay(pacing)
+                                                meter.markRequest()
                                                 val answer = GeminiApi.chat(apiKey, modelId, next)
-                                                val updated = next + "ИИ · $answer"
+                                                meter.record(answer.inputTokens, answer.outputTokens)
+                                                val updated = next + "ИИ · " + answer.text
                                                 prefs.edit().putString("messages", org.json.JSONArray(updated).toString()).apply()
                                                 store.change { it.copy(messages = updated, chatBusy = false) }
                                             } catch (error: Exception) {
@@ -286,11 +337,13 @@ class MainActivity : ComponentActivity() {
                                     store.change { it.copy(extraBusy = true, extraMessage = "${action}: $pkg") }
                                     try {
                                         val result = when (action) {
+                                            "preview" -> linux.previewInstallPackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             "install" -> linux.installPackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             "remove" -> linux.removePackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             else -> linux.updatePackages()
                                         }
-                                        store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1800), readiness = linux.readinessReport()) }
+                                        val displayed = if (action == "preview") "APT PREVIEW:$pkg\n" + result else result
+                                        store.change { it.copy(extraBusy = false, extraMessage = displayed.takeLast(2200), readiness = linux.readinessReport()) }
                                     } catch (e: Exception) {
                                         store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
                                     }
@@ -317,58 +370,66 @@ private fun basePackages(profile: String): List<String> = when (profile) {
 
 private data class ExtraPackage(val id: String, val title: String, val description: String, val requirements: String)
 private val extraCatalog = listOf(
-    ExtraPackage("python3", "Python 3", "Язык Python для скриптов и автоматизации.", "Debian arm64; pip устанавливается отдельно."),
+    ExtraPackage("python3", "Python 3", "Язык Python для скриптов и автоматизации.", "Debian arm64."),
+    ExtraPackage("python3-pip", "pip", "Менеджер установки Python-пакетов.", "Устанавливается отдельно от Python 3."),
     ExtraPackage("git", "Git", "Версионирование исходного кода и работа с репозиториями.", "Нужен доступ к сети для удалённых репозиториев."),
     ExtraPackage("nano", "Nano и Vim", "Текстовые редакторы в терминале.", "Устанавливаются как отдельные пакеты nano и vim."),
     ExtraPackage("build-essential", "Компиляторы C/C++", "GCC, G++, make и базовые инструменты сборки.", "Необходим дополнительный запас диска и RAM."),
-    ExtraPackage("nodejs", "Node.js и npm", "Среда JavaScript и менеджер пакетов.", "Версия зависит от репозитория Debian."),
-    ExtraPackage("dnsutils", "Сеть и диагностика", "DNS-утилиты, ping, маршруты и диагностика.", "Часть базовых сетевых пакетов уже входит в профиль."),
-    ExtraPackage("htop", "Дополнительные системные утилиты", "Монитор процессов, архиваторы и файловые инструменты.", "Устанавливается из официального Debian APT.")
+    ExtraPackage("nodejs", "Node.js", "Среда выполнения JavaScript.", "Версия зависит от репозитория Debian."),
+    ExtraPackage("npm", "npm", "Менеджер пакетов Node.js.", "Версия зависит от репозитория Debian."),
+    ExtraPackage("htop", "htop", "Интерактивный монитор процессов.", "Устанавливается из официального Debian APT."),
+    ExtraPackage("unzip", "unzip", "Распаковка ZIP-архивов.", "Дополнительный пакет Debian."),
+    ExtraPackage("zip", "zip", "Создание ZIP-архивов.", "Дополнительный пакет Debian."),
+    ExtraPackage("dnsutils", "Сетевые утилиты", "DNS-диагностика и проверка сетевых записей.", "Часть сетевой основы уже входит в базовые комплекты.")
 )
 
 @Composable
 private fun SetupWizard(
     state: UiState, onProfile: (String) -> Unit, onStep: (Int) -> Unit, onInstall: () -> Unit,
-    onToggleExtra: (String) -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
-    onStart: () -> Unit, onRetry: () -> Unit
+    onToggleExtra: (String) -> Unit, onPreviewExtras: () -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
+    onStart: () -> Unit, onRetry: () -> Unit, linuxInstalled: Boolean
 ) {
-    val context = LocalContext.current
-    val linux = remember { LinuxEnvironment(context) }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
-        Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
+        Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = Color(0xFF00E5FF))
+        Text("${state.setupStep + 1} / 3", color = Color(0xFF00E5FF), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(3) { index -> Box(Modifier.weight(1f).height(3.dp).background(if (index <= state.setupStep) EwAmber else EwBorder, RoundedCornerShape(4.dp))) }
+            repeat(3) { index -> Box(Modifier.weight(1f).height(3.dp).background(if (index <= state.setupStep) Color(0xFF00E5FF) else EwBorder, RoundedCornerShape(4.dp))) }
         }
         Spacer(Modifier.height(20.dp))
         when (state.setupStep) {
             0 -> {
-                Text("Базовая Linux-среда", style = MaterialTheme.typography.headlineSmall)
-                Text("Linux userspace поверх ядра Android, не отдельная виртуальная машина. Интернет нужен уже на старте.", color = EwMuted)
+                Text("1 / 3 · Обязательный базовый комплект Linux", style = MaterialTheme.typography.headlineSmall)
+                Text("Шаг нельзя пропустить. Debian userspace работает поверх ядра Android через PRoot, это не полноценная ВМ.", color = EwMuted)
                 Spacer(Modifier.height(18.dp))
-                ProfileChoice("Минимальный", "~250 МБ", "Эксперимент запустится, но с ограничениями", state.profile == "minimal", { onProfile("minimal") },
-                    listOf("Debian userspace, оболочка и базовые команды", "Пакетный менеджер, сеть и сертификаты", "Браузер остаётся на стороне Android/WebView"),
-                    listOf("Нет компиляторов и крупных сред разработки", "Часть действий потребует установки пакетов"))
-                ProfileChoice("Средний", "~500 МБ", "Больше системных возможностей и инструментов", state.profile == "standard", { onProfile("standard") },
-                    listOf("Всё из минимального", "Утилиты файлов, процессов, архивов и диагностики"),
-                    listOf("Больше места и дольше загрузка", "Языковые среды и крупные инструменты не включены"))
-                ProfileChoice("Расширенный", "~1000 МБ", "Расширенная Linux-среда", state.profile == "extended", { onProfile("extended") },
-                    listOf("Всё из среднего", "Дополнительные системные компоненты"),
-                    listOf("Максимальный объём загрузки", "Это не всё ПО; инструменты разработки выбираются отдельно"))
-                Text("Размеры — ориентиры. Реальный объём зависит от архитектуры и зависимостей.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                Text("Свободно на устройстве: ${formatGiB(context.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onInstall, enabled = !state.installBusy && linux.engineAvailable(), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.installBusy) "Установка…" else "Установить комплект")
-                }
-                if (!linux.engineAvailable()) Text("PRoot engine отсутствует в этой сборке.", color = EwError)
-                if (state.installBusy || state.installProgress != "Ожидание") {
-                    Spacer(Modifier.height(8.dp)); LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth())
-                    Text(state.installProgress, fontFamily = FontFamily.Monospace, color = EwMuted)
+                if (linuxInstalled) {
+                    CardBox {
+                        Text("Базовый комплект уже установлен", color = Color(0xFF00E5FF), style = MaterialTheme.typography.titleMedium)
+                        Text("Существующая Debian-среда будет использована без повторной загрузки.", color = EwMuted)
+                        Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) { Text("Продолжить к дополнительным материалам") }
+                    }
+                } else {
+                    ProfileChoice("Минимальный", "~250 МБ", "Эксперимент запустится, но с ограничениями", state.profile == "minimal", { onProfile("minimal") },
+                        listOf("Debian userspace, оболочка и базовые команды", "Пакетный менеджер, сеть и сертификаты", "Браузер остаётся на стороне Android/WebView"),
+                        listOf("Нет компиляторов и крупных сред разработки", "Часть действий потребует установки пакетов"))
+                    ProfileChoice("Средний", "~500 МБ", "Больше системных возможностей и инструментов", state.profile == "standard", { onProfile("standard") },
+                        listOf("Всё из минимального", "Утилиты файлов, процессов, архивов и диагностики"),
+                        listOf("Больше места и дольше загрузка", "Языковые среды и крупные инструменты не включены"))
+                    ProfileChoice("Расширенный", "~1 ГБ", "Расширенная Linux-среда", state.profile == "extended", { onProfile("extended") },
+                        listOf("Всё из среднего", "Дополнительные системные компоненты"),
+                        listOf("Максимальный объём загрузки", "Инструменты разработки выбираются отдельно"))
+                    Text("Размеры — целевые ориентиры, не подтверждённые замерами фактических загрузок.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Свободно на устройстве: ${formatGiB(androidx.compose.ui.platform.LocalContext.current.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onInstall, enabled = !state.installBusy, modifier = Modifier.fillMaxWidth()) { Text(if (state.installBusy) "Установка…" else "Установить выбранный комплект") }
+                    if (state.installBusy || state.installProgress != "Ожидание") {
+                        Spacer(Modifier.height(8.dp)); LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth())
+                        Text(state.installProgress, fontFamily = FontFamily.Monospace, color = EwMuted)
+                    }
                 }
             }
             1 -> {
-                Text("Дополнительные инструменты", style = MaterialTheme.typography.headlineSmall)
+                Text("2 / 3 · Дополнительные инструменты и материалы", style = MaterialTheme.typography.headlineSmall)
                 Text("Выберите нужное. Все пакеты загружаются из Debian APT; можно пропустить этот шаг.", color = EwMuted)
                 extraCatalog.forEach { item ->
                     CardBox {
@@ -385,22 +446,24 @@ private fun SetupWizard(
                 }
                 Text("Оценка выбранного объёма зависит от зависимостей APT; точный расчёт покажет установщик.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
                 if (state.extraMessage.isNotBlank()) Text(state.extraMessage, color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                OutlinedButton(onClick = onPreviewExtras, enabled = state.extras.isNotEmpty() && !state.extraBusy, modifier = Modifier.fillMaxWidth()) { Text("Рассчитать размер и зависимости · APT dry-run") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onStep(2); onRefresh() }, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text("Пропустить") }
-                    Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Установить выбранное") }
+                    Button(onClick = { if (state.extras.isNotEmpty() && !state.extraMessage.startsWith("ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT")) onPreviewExtras() else onInstallExtras() }, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "APT…" else if (state.extras.isEmpty()) "Продолжить" else if (!state.extraMessage.startsWith("ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT")) "Рассчитать перед установкой" else "Подтвердить установку") }
                 }
             }
             else -> {
-                Text("Проверка готовности", style = MaterialTheme.typography.headlineSmall)
-                val report = state.readiness.ifBlank { linux.readinessReport() }
+                Text("3 / 3 · Проверка характеристик и готовности", style = MaterialTheme.typography.headlineSmall)
+                val report = state.readiness.ifBlank { "Нужно исправить: обновите диагностику среды." }
                 val ready = report.contains("Можно запускать")
                 CardBox {
-                    Text(if (ready) "Можно запускать эксперимент" else "Нужно исправить", color = if (ready) EwOk else EwError, style = MaterialTheme.typography.titleMedium)
+                    Text(if (ready) "● Можно запускать эксперимент" else "● Нужно исправить", color = if (ready) Color(0xFF00E5FF) else Color(0xFFFF4D5E), style = MaterialTheme.typography.titleMedium)
                     Text(report, fontFamily = FontFamily.Monospace, color = EwMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Button(onClick = onStart, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Начать эксперимент") }
+                OutlinedButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Пропустить проверку и открыть эксперимент") }
                 OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к настройке") }
-                Text("Подключение API можно выполнить во вкладке Настройки.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Пропуск диагностики не обходит обязательную установку базового комплекта.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -412,11 +475,12 @@ private fun ProfileChoice(title: String, size: String, subtitle: String, selecte
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = if (selected) EwSelected else EwCard),
-        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) EwAmber else EwBorder)
+        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF00E5FF) else EwBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 7.dp else 1.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = selected, onClick = onClick)
+                RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = Color(0xFF00E5FF)))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(subtitle, color = EwMuted, style = MaterialTheme.typography.bodySmall)
@@ -444,10 +508,10 @@ private fun MainShell(
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
-                Text(if (state.tab == MainTab.EXPERIMENT) "V0.58 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                Text("EMPTY WORLD", color = Color(0xFF00E5FF), style = MaterialTheme.typography.titleMedium)
+                Text(if (state.tab == MainTab.EXPERIMENT) "V0.69 · ОДИН ИИ" else "ЦЕНТР УПРАВЛЕНИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
-            if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = EwAmber) }
+            if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = Color(0xFF00E5FF)) }
             Text("●  ${if (linuxInstalled) "LINUX READY" else "LINUX OFF"}", color = if (linuxInstalled) EwOk else EwError, style = MaterialTheme.typography.labelSmall)
         }
         HorizontalDivider(color = EwBorder)
@@ -456,7 +520,7 @@ private fun MainShell(
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     TelemetryPanel(experimentId)
                     Spacer(Modifier.height(12.dp))
-                    ScrollableTabRow(selectedTabIndex = state.experimentView.ordinal, containerColor = EwBg, contentColor = EwAmber, edgePadding = 0.dp) {
+                    ScrollableTabRow(selectedTabIndex = state.experimentView.ordinal, containerColor = EwBg, contentColor = Color(0xFF00E5FF), edgePadding = 0.dp) {
                         listOf("Экран ПК ИИ", "Чат", "MAX", "Журнал").forEachIndexed { i, title ->
                             Tab(selected = state.experimentView.ordinal == i, onClick = { onView(ExperimentView.values()[i]) }, text = { Text(title, maxLines = 1) })
                         }
@@ -481,11 +545,11 @@ private fun MainShell(
         NavigationBar(containerColor = EwCard, contentColor = EwText, tonalElevation = 8.dp) {
             NavigationBarItem(selected = state.tab == MainTab.EXPERIMENT, onClick = { onTab(MainTab.EXPERIMENT) },
                 icon = { Icon(Icons.Outlined.Science, contentDescription = null) }, label = { Text("Эксперименты") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00E5FF), selectedTextColor = Color(0xFF00E5FF),
                     indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
             NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
-                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) }, label = { Text("Настройки") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
+                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) }, label = { Text("Меню") },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00E5FF), selectedTextColor = Color(0xFF00E5FF),
                     indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
         }
     }
@@ -548,11 +612,23 @@ private fun PcObserver(experimentId: String) {
         WebView(context).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.allowFileAccess = false; settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
             webChromeClient = WebChromeClient()
+            setDownloadListener { _, _, _, _, _ -> }
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                    request.url.scheme != "http" && request.url.scheme != "https"
+                override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (request.method != "GET" || (request.url.scheme != "http" && request.url.scheme != "https"))
+                        return android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream("Read-only mode".toByteArray()))
+                    return super.shouldInterceptRequest(view, request)
+                }
                 override fun onPageFinished(view: WebView, address: String) {
+                    if (!address.startsWith("http://") && !address.startsWith("https://")) { view.stopLoading(); return }
                     url = address; pageTitle = view.title ?: address
                     prefs.edit().putString("current_url", address).putString("current_app", "browser").apply()
+                    view.evaluateJavascript("(function(){document.querySelectorAll('form,input,textarea,select,button,[contenteditable=true]').forEach(function(e){e.disabled=true;e.setAttribute('disabled','disabled');e.setAttribute('contenteditable','false');});document.addEventListener('submit',function(e){e.preventDefault();e.stopImmediatePropagation();},true);})();", null)
                 }
             }
             loadUrl(url)
@@ -562,7 +638,7 @@ private fun PcObserver(experimentId: String) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("НОУТБУК АГЕНТА · НАБЛЮДЕНИЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            Text("Только просмотр", color = EwAmber, style = MaterialTheme.typography.labelSmall)
+            Text("Только просмотр", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
         CardBox(Modifier.weight(1f).fillMaxWidth()) {
             Text("ЭКРАН МОНИТОРА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
@@ -586,8 +662,8 @@ private fun PcObserver(experimentId: String) {
         }
         if (note.isNotBlank()) {
             CardBox {
-                Text("ПРИВАТНАЯ ЗАМЕТКА · ЛОКАЛЬНО", color = EwError, style = MaterialTheme.typography.labelSmall)
-                Text(note, color = EwError)
+                Text("ЛОКАЛЬНАЯ АННОТАЦИЯ К URL · НЕ ОТПРАВЛЕНО", color = EwError, style = MaterialTheme.typography.labelSmall)
+                Text(note, color = EwError, style = MaterialTheme.typography.bodyMedium.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
                 Text("Не отправлена на сайт.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -618,15 +694,41 @@ private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Stri
 @Composable
 private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit) {
     Column(Modifier.fillMaxSize().imePadding()) {
-        Text("MAX · СИМУЛЯЦИЯ", color = EwAmber, style = MaterialTheme.typography.labelLarge)
+        Text("MAX · СИМУЛЯЦИЯ", color = Color(0xFF00E5FF), style = MaterialTheme.typography.labelLarge)
         Text("Приложение MAX установлено на компьютере ИИ. Сообщения видит та же модель, которая управляет компьютером.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
         Text("Все аккаунты и сообщения вымышлены. Локальная симуляция.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = state.sender == "Человек", onClick = { onSender("Человек") }, label = { Text("От человека") })
             FilterChip(selected = state.sender == "ИИ", onClick = { onSender("ИИ") }, label = { Text("От ИИ") })
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            if (state.maxMessages.isEmpty()) item { Text("Входящих сообщений пока нет. Это локальный мессенджер компьютера ИИ.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
+        val fictionalProfiles = listOf(
+            "Mira_17" to "Любит сохранять ссылки на старые статьи · профиль вымышлен",
+            "north_window" to "Пишет короткие заметки о погоде и городе · профиль вымышлен",
+            "byte_garden" to "Обсуждает компьютеры и открытые программы · профиль вымышлен"
+        )
+        val fictionalFeed = listOf(
+            "Mira_17" to "Сегодня нашла старую подборку публичных научных публикаций.",
+            "north_window" to "В архиве попалась фотография зимнего парка. Оставлю ссылку.",
+            "byte_garden" to "Кто-нибудь пробовал собрать минимальную Debian-среду?"
+        )
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            item { Text("ПРОФИЛИ · ЛОКАЛЬНЫЕ И ВЫМЫШЛЕННЫЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall) }
+            items(fictionalProfiles) { profile ->
+                CardBox {
+                    Text(profile.first, color = Color(0xFF00E5FF), style = MaterialTheme.typography.titleSmall)
+                    Text(profile.second, color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item { Text("ЛЕНТА MAX · ДЕМО-ДАННЫЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall) }
+            items(fictionalFeed) { post ->
+                CardBox {
+                    Text(post.first, color = Color(0xFF00E5FF), style = MaterialTheme.typography.labelMedium)
+                    Text(post.second)
+                    Text("Локальная запись · не опубликовано", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            item { Text("ЛОКАЛЬНЫЙ ВХОДЯЩИЙ ЯЩИК", color = EwMuted, style = MaterialTheme.typography.labelSmall) }
+            if (state.maxMessages.isEmpty()) item { Text("Сообщений пока нет.", color = EwMuted, style = MaterialTheme.typography.bodySmall) }
             items(state.maxMessages) { line -> CardBox { Text(line) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -666,8 +768,18 @@ private fun SettingsPanel(
     var modelMenu by remember { mutableStateOf(false) }
     var modelLookupBusy by remember { mutableStateOf(false) }
     var modelLookupMessage by remember { mutableStateOf("") }
+    var menuSection by remember { mutableStateOf("Обзор") }
+    val menuSections = listOf("Обзор", "AI / API", "Linux", "Хранилище", "Система")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Настройки", style = MaterialTheme.typography.headlineSmall)
+        Text("Меню EMPTY WORLD", style = MaterialTheme.typography.headlineSmall)
+        Text("ЦЕНТР УПРАВЛЕНИЯ · ВЫБЕРИ РАЗДЕЛ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            menuSections.forEach { section ->
+                FilterChip(selected = menuSection == section, onClick = { menuSection = section },
+                    label = { Text(section, maxLines = 1) })
+            }
+        }
+        if (menuSection == "Обзор" || menuSection == "AI / API") {
         Text("ПРОВАЙДЕР ИИ · GOOGLE AI STUDIO", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text("Провайдер")
@@ -724,7 +836,9 @@ private fun SettingsPanel(
             Text(state.apiMessage, color = if (state.apiMessage.contains("ошибка", true) || state.apiMessage.contains("не пройдена", true)) EwError else EwMuted, style = MaterialTheme.typography.bodySmall)
             Text("Ключ хранится зашифрованным ключом Android Keystore. Он используется транспортным слоем для API-запроса и не включается в текстовый контекст модели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
-        Text("LINUX · ДОПОЛНИТЕЛЬНЫЕ МАТЕРИАЛЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        }
+        if (menuSection == "Обзор" || menuSection == "Linux") {
+        Text("Linux-инструменты и дополнительные материалы", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text(if (linuxInstalled) "Debian arm64 установлен" else "Linux не установлен", color = if (linuxInstalled) EwOk else EwError)
             Text("Установка, обновление и безопасное удаление пакетов из Debian APT.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
@@ -735,12 +849,18 @@ private fun SettingsPanel(
                         Text(if (item.id in installed) "Установлено" else "Не установлено", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (item.id in installed) TextButton(onClick = { onExtraAction("remove", item.id) }, enabled = !state.extraBusy) { Text("Удалить") }
-                    else TextButton(onClick = { onExtraAction("install", item.id) }, enabled = linuxInstalled && !state.extraBusy) { Text("Установить") }
+                    else Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = { onExtraAction("preview", item.id) }, enabled = linuxInstalled && !state.extraBusy) { Text("Расчёт") }
+                        TextButton(onClick = { onExtraAction("install", item.id) },
+                            enabled = linuxInstalled && !state.extraBusy && state.extraMessage.startsWith("APT PREVIEW:" + item.id)) { Text("Подтвердить") }
+                    }
                 }
             }
             TextButton(onClick = { onExtraAction("update", "") }, enabled = linuxInstalled && !state.extraBusy) { Text("Обновить Linux") }
             if (state.extraMessage.isNotBlank()) Text(state.extraMessage, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = EwMuted)
         }
+        }
+        if (menuSection == "Обзор" || menuSection == "Хранилище") {
         Text("ХРАНИЛИЩЕ EMPTY WORLD", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text("${formatGiB(usedBytes)} ГБ из ${formatGiB(limitBytes)} ГБ", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
@@ -748,13 +868,16 @@ private fun SettingsPanel(
             Text("Это квота файлов эксперимента, а не дополнительная память телефона.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
             Text("Свободно в разделе приложения: ${formatGiB(context.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
         }
+        }
+        if (menuSection == "Обзор" || menuSection == "Система") {
         Text("ДИАГНОСТИКА СРЕДЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text(readiness, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = onRefresh) { Text("Обновить диагностику") }
             Text("Linux userspace работает поверх ядра Android; отдельного ядра виртуальной машины нет.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
-        OutlinedButton(onClick = onRestartSetup, modifier = Modifier.fillMaxWidth()) { Text("Повторить первичную настройку") }
+        }
+        OutlinedButton(onClick = onRestartSetup, modifier = Modifier.fillMaxWidth()) { Text("Открыть экраны настройки (1–3)") }
     }
 }
 
@@ -763,8 +886,18 @@ private fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnSc
     Card(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = EwCard),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, EwBorder)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+        Column(
+            Modifier.background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.045f), Color.Transparent, Color.Transparent)
+                ),
+                RoundedCornerShape(16.dp)
+            ).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+            content = content
+        )
     }
 }
 

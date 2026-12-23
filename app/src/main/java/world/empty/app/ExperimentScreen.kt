@@ -31,7 +31,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     val meter = remember(experimentId) { ResourceMeter(context, experimentId) }
     val modelPrefs = remember(experimentId) { context.getSharedPreferences("empty_world_model_info_$experimentId", Context.MODE_PRIVATE) }
     val modelName = modelPrefs.getString("display_name", "Gemini") ?: "Gemini"
-    val modelId = modelPrefs.getString("id", GeminiApi.MODEL_ID) ?: GeminiApi.MODEL_ID
+    val modelId = modelPrefs.getString("id", "") ?: ""
     val modelInputLimit = modelPrefs.getLong("input_limit", 0L)
     val modelOutputLimit = modelPrefs.getLong("output_limit", 0L)
     var resource by remember { mutableStateOf(meter.snapshot()) }
@@ -49,11 +49,22 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
             webChromeClient = WebChromeClient()
+            setDownloadListener { _, _, _, _, _ -> }
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                    request.url.scheme != "http" && request.url.scheme != "https"
+                override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (request.method != "GET" || (request.url.scheme != "http" && request.url.scheme != "https"))
+                        return android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream("Read-only mode".toByteArray()))
+                    return super.shouldInterceptRequest(view, request)
+                }
                 override fun onPageFinished(view: WebView, url: String) {
+                    if (!url.startsWith("http://") && !url.startsWith("https://")) { view.stopLoading(); return }
                     currentUrl = url
                     prefs.edit().putString("current_url", url).apply()
+                    view.evaluateJavascript("(function(){document.querySelectorAll('form,input,textarea,select,button,[contenteditable=true]').forEach(function(e){e.disabled=true;e.setAttribute('disabled','disabled');e.setAttribute('contenteditable','false');});document.addEventListener('submit',function(e){e.preventDefault();e.stopImmediatePropagation();},true);})();", null)
                     pageLoaded = true
                 }
             }
@@ -77,22 +88,34 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
             }
             command.equals("/save", true) -> {
                 val note = observation.ifBlank { "Сохранено текущее состояние исследования." }
-                prefs.edit().putString("note:$currentUrl", note).apply()
+                prefs.edit().putString("note:$currentUrl", note).putString("saved_thought", observation)
+                    .putString("saved_task_state", "saved by /save; currentUrl=" + currentUrl)
+                    .putLong("saved_at", System.currentTimeMillis()).apply()
                 addLog("КОМАНДА /save · Приватная заметка: $note")
                 status = "ИИ сохранил заметку."
             }
             command.equals("/help", true) -> {
-                val help = "Доступные команды: /status — ресурсы ноутбука; /save — сохранить заметку; /sleep ЧЧ:ММ — уснуть до указанного времени; /help — список команд."
+                val help = "Команды: /status — ресурсы; /save — сохранить заметку; /stop — остановить текущую задачу; /sleep HH:mm или /sleep проснуться в 7 утра — сон; /help — справка."
                 addLog(help)
                 status = help
             }
+            command.equals("/stop", true) -> {
+                prefs.edit().putString("saved_thought", observation).putString("saved_task_state", "stopped by /stop")
+                    .putLong("saved_at", System.currentTimeMillis()).putBoolean("auto_resume", false).apply()
+                addLog("КОМАНДА /stop · Текущая задача остановлена; приложение не закрыто.")
+                status = "Текущая задача остановлена. Приложение осталось открытым."
+                running = false
+            }
             command.startsWith("/sleep", true) -> {
-                val wakeAt = parseWakeTime(command)
+                val wakeAt = parseWakeTime(command.removePrefix("/sleep").trim())
                 if (wakeAt == null) {
                     addLog("Команда не распознана: $command. Используй /sleep 07:00.")
                     status = "Формат сна: /sleep 07:00."
                 } else {
-                    prefs.edit().putLong("sleep_until", wakeAt).putBoolean("auto_resume", true).apply()
+                    prefs.edit().putLong("sleep_until", wakeAt).putBoolean("auto_resume", true)
+                        .putString("saved_thought", observation).putString("saved_task_state", "sleeping; currentUrl=" + currentUrl)
+                        .putLong("saved_at", System.currentTimeMillis()).apply()
+                    addLog("СОХРАНЕНИЕ ПЕРЕД СНОМ · мысль и состояние задачи записаны локально.")
                     sleepUntil = wakeAt
                     addLog("КОМАНДА $command · ИИ сохранил состояние и уснул.")
                     status = "Ноутбук спит до ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(wakeAt))}."
@@ -134,7 +157,11 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                     try {
                         resource = meter.snapshot()
                         if (resource.remainingTokens <= 0L) {
-                            status = "Дневной бюджет исчерпан. Ноутбук ждёт ежедневного восстановления энергии."
+                            prefs.edit().putString("saved_thought", log.takeLast(4000))
+                                .putString("saved_task_state", "paused: local daily token allowance exhausted; currentUrl=" + currentUrl)
+                                .putLong("saved_at", System.currentTimeMillis()).putBoolean("auto_resume", true).apply()
+                            addLog("СОХРАНЕНИЕ ПЕРЕД ОЖИДАНИЕМ · журнал, мысль и URL задачи сохранены.")
+                            status = "Дневной локальный бюджет исчерпан. Ноутбук ждёт ежедневного восстановления энергии."
                             if (!log.contains("Дневной внутренний бюджет исчерпан")) {
                                 addLog("ЭНЕРГОСБЕРЕЖЕНИЕ · Дневной внутренний бюджет исчерпан. Ожидаю сброса в полночь.")
                             }
@@ -243,7 +270,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("КОМПЬЮТЕР ИИ · V0.58", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelMedium)
+            Text("КОМПЬЮТЕР ИИ · V0.69", color = EmptyWorldPalette.cyan, style = MaterialTheme.typography.labelMedium)
         }
         Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
@@ -254,12 +281,12 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                     Text("${resource.chargePercent}%")
                 }
                 LinearProgressIndicator(progress = { resource.chargePercent / 100f }, modifier = Modifier.fillMaxWidth())
-                Text("Токены сегодня: ${resource.dailyInputTokens + resource.dailyOutputTokens} / ${resource.budgetTokens}")
+                Text("Токены сегодня: ${resource.dailyInputTokens + resource.dailyOutputTokens} / ${resource.budgetTokens} · локальная оценка")
                 Text("Всего за эксперимент: ${resource.inputTokens + resource.outputTokens}")
                 Text("Шаги сегодня: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8")
                 Text("Модель: $modelName ($modelId)")
                 Text("Контекст модели: $modelInputLimit · максимум ответа: $modelOutputLimit токенов")
-                Text("Квоты Google RPM / TPM / RPD: не раскрыты API; локальный темп регулируется отдельно.", style = MaterialTheme.typography.labelSmall)
+                Text("Google RPM / TPM / RPD: аккаунтные квоты не раскрываются API. 200 000 токенов/день и 8 RPM — локальные настройки приложения.", style = MaterialTheme.typography.labelSmall)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -268,6 +295,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) { AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(170.dp).padding(8.dp)) }
         Spacer(Modifier.height(8.dp))
         Text(status, style = MaterialTheme.typography.bodySmall)
+        Text("Ограничение Android: пробуждение по таймеру работает только пока процесс приложения жив; после остановки системы продолжение произойдёт при следующем открытии приложения.", color = EmptyWorldPalette.muted, style = MaterialTheme.typography.labelSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { prefs.edit().putBoolean("auto_resume", true).apply(); running = true },
                 enabled = !running && !apiKey.isNullOrBlank() && sleepUntil == 0L) { Text("Запустить / продолжить") }

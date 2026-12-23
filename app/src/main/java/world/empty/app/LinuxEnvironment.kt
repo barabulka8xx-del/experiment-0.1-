@@ -17,9 +17,10 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     private val safeExperimentId = experimentId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
     private val root = File(context.filesDir, "empty-world/experiments/$safeExperimentId/linux/debian")
     private val marker = File(root, ".empty-world-installed")
+    private val prefs = context.getSharedPreferences("empty_world_experiment_$safeExperimentId", Context.MODE_PRIVATE)
     private val proot = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
     private val loader = File(context.applicationInfo.nativeLibraryDir, "libproot-loader.so")
-    private val quota = StorageBudget(File(context.filesDir, "empty-world"))
+    private val quota = StorageBudget(File(context.filesDir, "empty-world"), listOf(context.cacheDir))
 
     fun isInstalled(): Boolean = marker.isFile && File(root, "bin/sh").exists()
     fun engineAvailable(): Boolean = proot.canExecute() && loader.isFile
@@ -27,6 +28,7 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     suspend fun install(onProgress: (String) -> Unit = {}) = withContext(Dispatchers.IO) {
         check(engineAvailable()) { "В этой сборке отсутствует PRoot engine. Переустановите APK из GitHub Actions." }
         check(quota.canAllocate(220L * 1024 * 1024)) { "Недостаточно места в квоте EMPTY WORLD 35 ГБ." }
+        check(context.filesDir.usableSpace >= 250L * 1024 * 1024) { "Недостаточно реального свободного места в памяти телефона для установки Debian." }
         val parent = root.parentFile ?: error("Не удалось определить каталог Linux.")
         check(parent.mkdirs() || parent.isDirectory) { "Не удалось создать каталог Linux." }
         val archive = File(parent, "debian-rootfs.tar.gz")
@@ -146,7 +148,8 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     suspend fun run(command: String): String = withContext(Dispatchers.IO) {
         require(isInstalled()) { "Сначала установите Debian." }
         require(command.isNotBlank()) { "Введите команду." }
-        val outputFile = File(context.cacheDir, "linux-command-${System.nanoTime()}.log")
+        val outputDir = File(context.filesDir, "empty-world/tmp").apply { mkdirs() }
+        val outputFile = File(outputDir, "linux-command-${System.nanoTime()}.log")
         val process = ProcessBuilder(
             proot.absolutePath,
             "--link2symlink", "-0", "-r", root.absolutePath,
@@ -181,6 +184,16 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             val state = Regex("(?m)^Status: (.+)$").find(stanza)?.groupValues?.get(1)
             if (name != null && state?.endsWith(" installed") == true) name else null
         }.toSet()
+    }
+
+    suspend fun previewInstallPackages(packages: List<String>): String {
+        require(isInstalled()) { "Сначала установите базовую Debian-среду." }
+        val allowed = setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential", "nodejs", "npm", "htop", "unzip", "zip", "procps", "less", "file", "iproute2", "iputils-ping", "dnsutils", "curl", "wget", "ca-certificates", "psmisc", "lsof", "tree", "rsync", "strace")
+        require(packages.isNotEmpty() && packages.all { it in allowed }) { "В каталоге есть неизвестный пакет." }
+        val names = packages.distinct().joinToString(" ")
+        val result = run("apt-get update && apt-get -s install --no-install-recommends $names")
+        check(result.endsWith("[exit code: 0]")) { "APT dry-run не выполнен: $result" }
+        return result
     }
 
     suspend fun installPackages(packages: List<String>): String {
@@ -226,16 +239,30 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
         memory.getMemoryInfo(info)
         val free = context.filesDir.usableSpace
         val installed = isInstalled()
+        val profile = prefs.getString("linux_profile", "не записан") ?: "не записан"
+        val limitations = when (profile) {
+            "minimal" -> "нет Python/pip, Git, компиляторов и Node.js; инструменты ставятся отдельно"
+            "standard" -> "нет полноценных языковых сред и компиляторов; они устанавливаются отдельно"
+            "extended" -> "это расширенный userspace, но не графический Linux desktop и не полноценная ВМ"
+            else -> "профиль не записан; состав среды определяется установленными пакетами"
+        }
         val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        val online = network.activeNetwork != null
+        val capabilities = network.getNetworkCapabilities(network.activeNetwork)
+        val online = capabilities != null &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         return buildString {
             appendLine("Linux: ${if (installed) "установлена" else "не установлена"}")
+            appendLine("Выбранный базовый комплект: $profile")
+            appendLine("Ограничения комплекта: $limitations")
             appendLine("Архитектура устройства: $arch")
             appendLine("Доступная RAM: ${info.availMem / (1024 * 1024)} МБ")
             appendLine("Свободное место раздела приложения: ${free / (1024 * 1024)} МБ")
             appendLine("Сеть: ${if (online) "подключена" else "нет активного подключения"}")
             appendLine("Фактический размер Debian: ${storageBytes() / (1024 * 1024)} МБ")
-            appendLine(if (installed && arch.contains("arm64") && online) "Базовая проверка готовности пройдена." else "Нужно исправить: проверьте Linux, ARM64 и подключение к сети.")
+            appendLine("Установленные дополнительные пакеты: " + installedPackages().sorted().joinToString(", ").ifBlank { "нет" })
+            appendLine("Квота EMPTY WORLD: занято " + (quota.limitBytes() - quota.remainingBytes()) / (1024 * 1024) + " МБ из 35 ГБ; доступно в квоте " + quota.remainingBytes() / (1024 * 1024) + " МБ")
+            appendLine(if (installed && arch.contains("arm64") && online && engineAvailable()) "Можно запускать эксперимент" else "Нужно исправить: проверьте Linux, PRoot engine, ARM64 и подключение к сети.")
             appendLine("Linux userspace работает поверх ядра Android через PRoot; отдельного ядра VM нет.")
         }
     }

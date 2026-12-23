@@ -41,7 +41,7 @@ class ExperimentRegistry(context: Context) {
             val item = array.optJSONObject(i) ?: return@mapNotNull null
             val id = item.optString("id")
             if (id.isBlank()) null else ExperimentRecord(id, item.optString("name", "Эксперимент"),
-                item.optString("model", GeminiApi.MODEL_ID), item.optLong("created"))
+                item.optString("model", ""), item.optLong("created"))
         }
     }
     fun add(name: String, modelId: String): ExperimentRecord {
@@ -81,19 +81,19 @@ fun ExperimentHome(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("EMPTY WORLD", color = palette.gold, style = MaterialTheme.typography.titleMedium)
+                Text("EMPTY WORLD", color = palette.cyan, style = MaterialTheme.typography.titleMedium)
                 Text("ЛАБОРАТОРИЯ ОДНОГО ИИ", color = palette.muted, style = MaterialTheme.typography.labelSmall)
             }
             Surface(color = palette.elevated, shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.border)) {
-                Text("V0.58", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = palette.gold, style = MaterialTheme.typography.labelSmall)
+                Text("V0.69", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = palette.cyan, style = MaterialTheme.typography.labelSmall)
             }
         }
         HorizontalDivider(color = palette.border)
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp)) {
-            Text(if (activeTab) "Эксперименты" else "Настройки", style = MaterialTheme.typography.headlineMedium, color = palette.text)
+            Text(if (activeTab) "Эксперименты" else "Меню EMPTY WORLD", style = MaterialTheme.typography.headlineMedium, color = palette.text)
             Text(
                 if (activeTab) "Каждый эксперимент — отдельный компьютер, память и API-доступ одного ИИ."
-                else "Общие параметры приложения и защита данных.",
+                else "Быстрый доступ к настройкам выбранной среды, Linux, API и диагностике.",
                 color = palette.muted, style = MaterialTheme.typography.bodyMedium
             )
             Spacer(Modifier.height(22.dp))
@@ -102,7 +102,7 @@ fun ExperimentHome(
                     onClick = { showCreate = true },
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.gold, contentColor = Color(0xFF17130A))
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.cyan, contentColor = Color(0xFF061316))
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null)
                     Spacer(Modifier.width(9.dp))
@@ -112,7 +112,7 @@ fun ExperimentHome(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("ВАШИ ЭКСПЕРИМЕНТЫ", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.weight(1f))
-                    Text(experiments.size.toString().padStart(2, '0'), color = palette.gold, style = MaterialTheme.typography.labelMedium)
+                    Text(experiments.size.toString().padStart(2, '0'), color = palette.cyan, style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.height(10.dp))
                 if (experiments.isEmpty()) {
@@ -123,7 +123,7 @@ fun ExperimentHome(
                         border = BorderStroke(1.dp, palette.border)
                     ) {
                         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Outlined.Science, null, tint = palette.gold, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Outlined.Science, null, tint = palette.cyan, modifier = Modifier.size(30.dp))
                             Text("Пока нет экспериментов", color = palette.text, style = MaterialTheme.typography.titleMedium)
                             Text("Создай первый: укажи API-ключ и выбери модель из тех, которые реально доступны твоему проекту Google AI Studio.", color = palette.muted)
                         }
@@ -144,13 +144,13 @@ fun ExperimentHome(
                             ) {
                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Surface(color = palette.elevated, shape = RoundedCornerShape(12.dp)) {
-                                        Icon(Icons.Outlined.Science, null, tint = palette.gold, modifier = Modifier.padding(12.dp).size(23.dp))
+                                        Icon(Icons.Outlined.Science, null, tint = palette.cyan, modifier = Modifier.padding(12.dp).size(23.dp))
                                     }
                                     Spacer(Modifier.width(13.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(item.name, color = palette.text, style = MaterialTheme.typography.titleMedium)
                                         Text(item.modelId, color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                                        Text("ОТКРЫТЬ СРЕДУ  →", color = palette.gold, style = MaterialTheme.typography.labelSmall)
+                                        Text("ОТКРЫТЬ СРЕДУ  →", color = palette.cyan, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Text("›", color = palette.muted, style = MaterialTheme.typography.headlineMedium)
                                 }
@@ -160,10 +160,31 @@ fun ExperimentHome(
                 }
             } else {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HomeInfoCard("Безопасность API", "Ключи каждого эксперимента шифруются AES-GCM с ключом Android Keystore. Ключ не добавляется в контекст ИИ.")
-                    HomeInfoCard("Изоляция", "Linux, история, заметки, MAX, модель и учёт токенов разделены между экспериментами.")
-                    HomeInfoCard("Архитектура V1", "Один ИИ управляет своим виртуальным компьютером. Мультиагентность в этой версии не используется.")
-                    HomeInfoCard("Хранилище", "Квота EMPTY WORLD — 35 ГБ внутри памяти приложения, а не дополнительная память телефона.")
+                    HomeInfoCard("AI / API", "Ключ Gemini, динамический список моделей и проверка соединения находятся в меню выбранного эксперимента.")
+                    HomeInfoCard("Linux и инструменты", "Базовый комплект, дополнительные APT-пакеты и расчёт установки находятся в разделе Linux.")
+                    HomeInfoCard("Хранилище и система", "Квота 35 ГБ, свободное место телефона и диагностика доступны в отдельных разделах меню среды.")
+                    HomeInfoCard("Один ИИ · V1", "Компьютер, чат и MAX используют одну модель. Мультиагентность не входит в V1.")
+                    Text("ВЫБЕРИ ЭКСПЕРИМЕНТ, ЧТОБЫ ОТКРЫТЬ ЕГО МЕНЮ", color = palette.cyan, style = MaterialTheme.typography.labelSmall)
+                    if (experiments.isEmpty()) {
+                        Text("Сначала создай эксперимент во вкладке «Эксперименты».", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        experiments.forEach { item ->
+                            Surface(
+                                Modifier.fillMaxWidth().clickable { onSelect(item) },
+                                color = palette.elevated,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, palette.border)
+                            ) {
+                                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.name, color = palette.text, style = MaterialTheme.typography.titleSmall)
+                                        Text(item.modelId, color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("ОТКРЫТЬ МЕНЮ →", color = palette.cyan, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (message.isNotBlank()) {
@@ -178,14 +199,14 @@ fun ExperimentHome(
                 selected = activeTab, onClick = onExperiments,
                 icon = { Icon(Icons.Outlined.Science, contentDescription = null) },
                 label = { Text("Эксперименты") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.gold, selectedTextColor = palette.gold,
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.cyan, selectedTextColor = palette.cyan,
                     indicatorColor = palette.elevated, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
             )
             NavigationBarItem(
                 selected = !activeTab, onClick = onSettings,
                 icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
-                label = { Text("Настройки") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.gold, selectedTextColor = palette.gold,
+                label = { Text("Меню") },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.cyan, selectedTextColor = palette.cyan,
                     indicatorColor = palette.elevated, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
             )
         }
@@ -331,7 +352,7 @@ private fun CreateExperimentDialog(
                     enabled = !busy && token.isNotBlank() && model.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(13.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.gold, contentColor = Color(0xFF17130A))
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.cyan, contentColor = Color(0xFF061316))
                 ) {
                     Text(if (busy) "Проверяем подключение…" else "Проверить API и создать")
                 }

@@ -11,23 +11,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 object EmptyWorldPalette {
-    val background = Color(0xFF080A0D)
-    val surface = Color(0xFF12161C)
-    val elevated = Color(0xFF171D26)
-    val gold = Color(0xFFE3B341)
-    val border = Color(0xFF252C36)
+    val background = Color(0xFF0B0D10)
+    val surface = Color(0xFF14181F)
+    val elevated = Color(0xFF1A2029)
+    val gold = Color(0xFFFFB020)
+    val cyan = Color(0xFF00E5FF)
+    val neonRed = Color(0xFFFF4D5E)
+    val border = Color(0x12FFFFFF)
     val text = Color(0xFFF0F4F8)
     val muted = Color(0xFF8B949E)
-    val warning = Color(0xFFD29922)
-    val success = Color(0xFF3FB950)
-    val error = Color(0xFFF85149)
+    val warning = Color(0xFFFFB020)
+    val success = Color(0xFF00E5FF)
+    val error = Color(0xFFFF4D5E)
 }
 
 @Composable
 fun EmptyWorldTheme(content: @Composable () -> Unit) {
     val colors = darkColorScheme(
-        primary = EmptyWorldPalette.gold,
-        onPrimary = Color(0xFF17130A),
+        primary = EmptyWorldPalette.cyan,
+        onPrimary = Color(0xFF061316),
         secondary = EmptyWorldPalette.muted,
         onSecondary = EmptyWorldPalette.text,
         background = EmptyWorldPalette.background,
