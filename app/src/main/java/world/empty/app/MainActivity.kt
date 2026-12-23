@@ -230,7 +230,7 @@ class MainActivity : ComponentActivity() {
                                     .putString("linux_profile", state.profile).apply()
                                 store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) }
                             },
-                            onRetry = { store.change { it.copy(setupStep = if (linux.isInstalled()) 1 else 0) } },
+                            onRetry = { store.change { it.copy(setupStep = 0) } },
                             linuxInstalled = linux.isInstalled()
                         )
                     } else if (state.agentConsole) {
