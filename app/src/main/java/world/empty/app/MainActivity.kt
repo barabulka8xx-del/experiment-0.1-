@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 if (baseReady) {
                     val complete = prefs.getBoolean("setup_complete", false)
                     val seenCurrentSetup = prefs.getInt("setup_flow_version", 0) >= 69
-                    // Existing 0.6 installs get the three-screen setup once after upgrading.
+                    // Existing pre-0.69 installs get the three-screen setup once after upgrading.
                     // The already-installed Debian rootfs is reused; subsequent launches skip it.
                     store.change { it.copy(setupStep = if (!seenCurrentSetup) 0 else if (complete) 3 else 1) }
                 }
@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
                                 val selectedPrefs = context.getSharedPreferences("empty_world_experiment_${item.id}", 0)
                                 val complete = selectedPrefs.getBoolean("setup_complete", false)
                                 val baseReady = selectedLinux.isInstalled() && (selectedPrefs.contains("linux_profile") || complete)
-                                val seenCurrentSetup = selectedPrefs.getInt("setup_flow_version", 0) >= 68
+                                val seenCurrentSetup = selectedPrefs.getInt("setup_flow_version", 0) >= 69
                                 store.change { it.copy(setupStep = if (!seenCurrentSetup) 0 else if (baseReady) { if (complete) 3 else 1 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
