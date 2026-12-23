@@ -289,44 +289,58 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack) { Text("Назад") }
-            Text("КОМПЬЮТЕР ИИ · V0.58", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelMedium)
+    Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            TextButton(onClick=onBack){Text("← Назад",color=EmptyWorldPalette.muted)}
+            Spacer(Modifier.weight(1f))
+            Text("КОМПЬЮТЕР ИИ · 0.6",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.labelMedium)
         }
-        Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Виртуальный заряд на сегодня")
-                    Text("${resource.chargePercent}%")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text("Исследовательский цикл",color=EmptyWorldPalette.text,style=MaterialTheme.typography.headlineMedium)
+            Text("Ноутбук в подвале · автономный агент · публичный интернет",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        Column { Text("ВИРТУАЛЬНАЯ ЭНЕРГИЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.chargePercent}%",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.headlineLarge,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace) }
+                        Column(horizontalAlignment=Alignment.End){Text("СЕГОДНЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.dailyInputTokens+resource.dailyOutputTokens} / ${resource.budgetTokens}",color=EmptyWorldPalette.text,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)}
+                    }
+                    LinearProgressIndicator(progress={resource.chargePercent/100f},modifier=Modifier.fillMaxWidth(),color=EmptyWorldPalette.gold,trackColor=EmptyWorldPalette.border)
+                    Text("Всего токенов за эксперимент: ${resource.inputTokens+resource.outputTokens}",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
+                    Text("Шаги: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
+                    HorizontalDivider(color=EmptyWorldPalette.border)
+                    Text("Модель: $modelName",color=EmptyWorldPalette.text,style=MaterialTheme.typography.titleSmall)
+                    Text("$modelId · контекст $modelInputLimit · ответ до $modelOutputLimit токенов",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
+                    Text("Квоты Google RPM/TPM/RPD не раскрываются этим API. Локальный ограничитель не является квотой провайдера.",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
                 }
-                LinearProgressIndicator(progress = { resource.chargePercent / 100f }, modifier = Modifier.fillMaxWidth())
-                Text("Токены сегодня: ${resource.dailyInputTokens + resource.dailyOutputTokens} / ${resource.budgetTokens}")
-                Text("Всего за эксперимент: ${resource.inputTokens + resource.outputTokens}")
-                Text("Шаги сегодня: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8")
-                Text("Модель: $modelName ($modelId)")
-                Text("Контекст модели: $modelInputLimit · максимум ответа: $modelOutputLimit токенов")
-                Text("Квоты Google RPM / TPM / RPD: не раскрыты API; локальный темп регулируется отдельно.", style = MaterialTheme.typography.labelSmall)
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("ИИ самостоятельно исследует публичные страницы, сравнивает источники и сохраняет приватные заметки.")
-        Spacer(Modifier.height(8.dp))
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) { AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(170.dp).padding(8.dp)) }
-        Spacer(Modifier.height(8.dp))
-        Text(status, style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { prefs.edit().putBoolean("auto_resume", true).apply(); running = true },
-                enabled = !running && !apiKey.isNullOrBlank() && sleepUntil == 0L) { Text("Запустить / продолжить") }
-            OutlinedButton(onClick = { prefs.edit().putBoolean("auto_resume", false).apply(); running = false },
-                enabled = running) { Text("Остановить") }
-        }
-        if (apiKey.isNullOrBlank()) Text("Нет API-ключа Gemini.", color = MaterialTheme.colorScheme.error)
-        Text("Журнал действий ИИ", style = MaterialTheme.typography.titleMedium)
-        Card(Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) { Text(log.ifBlank { "Пока записей нет." }, color = EmptyWorldPalette.muted, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        Text("Браузер виртуального ПК",color=EmptyWorldPalette.text,style=MaterialTheme.typography.titleMedium)
+                        Text(if(pageLoaded)"ОТКРЫТ" else "ЗАГРУЗКА",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.labelSmall)
+                    }
+                    AndroidView(factory={webView},modifier=Modifier.fillMaxWidth().height(210.dp))
+                    Text(currentUrl,color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall,maxLines=2)
+                }
+            }
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
+                Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                    Text("СОСТОЯНИЕ АГЕНТА",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
+                    Text(status,color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                        Button(onClick={prefs.edit().putBoolean("auto_resume",true).apply();running=true},enabled=!running&&!apiKey.isNullOrBlank()&&sleepUntil==0L,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=EmptyWorldPalette.gold,contentColor=Color(0xFF17130A))){Text(if(running)"Работает" else "Запустить")}
+                        OutlinedButton(onClick={prefs.edit().putBoolean("auto_resume",false).apply();running=false},enabled=running,modifier=Modifier.weight(1f)){Text("Остановить")}
+                    }
+                    if(apiKey.isNullOrBlank())Text("API-ключ не подключён. Добавь его в настройках эксперимента.",color=EmptyWorldPalette.error,style=MaterialTheme.typography.bodySmall)
+                }
+            }
+            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
+                Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("ЖУРНАЛ ДЕЙСТВИЙ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
+                    Text(log.ifBlank{"Пока нет записей. После запуска здесь появятся реальные наблюдения, переходы и решения агента."},color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodySmall,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
         }
     }
 }
