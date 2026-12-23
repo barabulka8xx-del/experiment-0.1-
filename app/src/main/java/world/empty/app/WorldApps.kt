@@ -42,7 +42,8 @@ fun ProfileScreen(onBack: () -> Unit) {
     ) {
         TextButton(onClick = onBack) { Text("← Назад", color = EmptyWorldPalette.muted) }
         Text("Инструменты Linux", color = EmptyWorldPalette.text, style = MaterialTheme.typography.headlineSmall)
-        Text("Каталог дополнительных материалов Debian", color = EmptyWorldPalette.muted)
+        Text("Linux-инструменты и дополнительные материалы", color = EmptyWorldPalette.muted)
+        Text("Установка выполняется из официальных Debian APT-репозиториев; размер и зависимости нужно проверять APT dry-run перед подтверждением.", color = EmptyWorldPalette.muted, style = MaterialTheme.typography.bodySmall)
         Surface(
             Modifier.fillMaxWidth(),
             color = EmptyWorldPalette.surface,
