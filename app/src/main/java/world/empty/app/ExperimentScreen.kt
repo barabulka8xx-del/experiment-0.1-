@@ -268,7 +268,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Назад") }
-            Text("КОМПЬЮТЕР ИИ · V0.58", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelMedium)
+            Text("КОМПЬЮТЕР ИИ · V0.68", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelMedium)
         }
         Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
