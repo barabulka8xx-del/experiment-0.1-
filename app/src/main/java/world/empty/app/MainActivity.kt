@@ -269,8 +269,13 @@ class MainActivity : ComponentActivity() {
                                         val modelId = modelPrefs.getString("id", state.selectedModel) ?: state.selectedModel
                                         scope.launch {
                                             try {
+                                                val meter = ResourceMeter(context, activeExperimentId)
+                                                val pacing = meter.millisUntilMinuteSlot()
+                                                if (pacing > 0L) kotlinx.coroutines.delay(pacing)
+                                                meter.markRequest()
                                                 val answer = GeminiApi.chat(apiKey, modelId, next)
-                                                val updated = next + "ИИ · $answer"
+                                                meter.record(answer.inputTokens, answer.outputTokens)
+                                                val updated = next + "ИИ · " + answer.text
                                                 prefs.edit().putString("messages", org.json.JSONArray(updated).toString()).apply()
                                                 store.change { it.copy(messages = updated, chatBusy = false) }
                                             } catch (error: Exception) {
