@@ -239,6 +239,13 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
         memory.getMemoryInfo(info)
         val free = context.filesDir.usableSpace
         val installed = isInstalled()
+        val profile = prefs.getString("linux_profile", "не записан") ?: "не записан"
+        val limitations = when (profile) {
+            "minimal" -> "нет Python/pip, Git, компиляторов и Node.js; инструменты ставятся отдельно"
+            "standard" -> "нет полноценных языковых сред и компиляторов; они устанавливаются отдельно"
+            "extended" -> "это расширенный userspace, но не графический Linux desktop и не полноценная ВМ"
+            else -> "профиль не записан; состав среды определяется установленными пакетами"
+        }
         val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val capabilities = network.getNetworkCapabilities(network.activeNetwork)
         val online = capabilities != null &&
@@ -246,13 +253,13 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         return buildString {
             appendLine("Linux: ${if (installed) "установлена" else "не установлена"}")
-            appendLine("Выбранный базовый комплект: ${prefs.getString("linux_profile", "не записан")}");
+            appendLine("Выбранный базовый комплект: $profile")
+            appendLine("Ограничения комплекта: $limitations")
             appendLine("Архитектура устройства: $arch")
             appendLine("Доступная RAM: ${info.availMem / (1024 * 1024)} МБ")
             appendLine("Свободное место раздела приложения: ${free / (1024 * 1024)} МБ")
             appendLine("Сеть: ${if (online) "подключена" else "нет активного подключения"}")
             appendLine("Фактический размер Debian: ${storageBytes() / (1024 * 1024)} МБ")
-            appendLine("Квота EMPTY WORLD: 35 ГБ; временные файлы команд находятся в empty-world/tmp.")
             appendLine("Установленные дополнительные пакеты: " + installedPackages().sorted().joinToString(", ").ifBlank { "нет" })
             appendLine("Квота EMPTY WORLD: занято " + (quota.limitBytes() - quota.remainingBytes()) / (1024 * 1024) + " МБ из 35 ГБ; доступно в квоте " + quota.remainingBytes() / (1024 * 1024) + " МБ")
             appendLine(if (installed && arch.contains("arm64") && online && engineAvailable()) "Можно запускать эксперимент" else "Нужно исправить: проверьте Linux, PRoot engine, ARM64 и подключение к сети.")
