@@ -144,7 +144,7 @@ fun ExperimentHome(
                             ) {
                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Surface(color = palette.elevated, shape = RoundedCornerShape(12.dp)) {
-                                        Icon(Icons.Outlined.Science, null, tint = palette.gold, modifier = Modifier.padding(12.dp).size(23.dp))
+                                        Icon(Icons.Outlined.Science, null, tint = palette.cyan, modifier = Modifier.padding(12.dp).size(23.dp))
                                     }
                                     Spacer(Modifier.width(13.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -331,7 +331,7 @@ private fun CreateExperimentDialog(
                     enabled = !busy && token.isNotBlank() && model.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(13.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.gold, contentColor = Color(0xFF17130A))
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.cyan, contentColor = Color(0xFF061316))
                 ) {
                     Text(if (busy) "Проверяем подключение…" else "Проверить API и создать")
                 }
