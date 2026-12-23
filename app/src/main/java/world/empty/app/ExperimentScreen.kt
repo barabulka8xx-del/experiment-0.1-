@@ -290,7 +290,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
             TextButton(onClick=onBack){Text("← Назад",color=EmptyWorldPalette.muted)}
             Spacer(Modifier.weight(1f))
@@ -299,8 +299,8 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("Исследовательский цикл",color=EmptyWorldPalette.text,style=MaterialTheme.typography.headlineMedium)
             Text("Ноутбук в подвале · автономный агент · публичный интернет",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
-            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+            MatteCard{
+                Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                         Column { Text("ВИРТУАЛЬНАЯ ЭНЕРГИЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.chargePercent}%",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.headlineLarge,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace) }
                         Column(horizontalAlignment=Alignment.End){Text("СЕГОДНЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.dailyInputTokens+resource.dailyOutputTokens} / ${resource.budgetTokens}",color=EmptyWorldPalette.text,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)}
@@ -315,7 +315,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                 }
             }
             Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
-                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                         Text("Браузер виртуального ПК",color=EmptyWorldPalette.text,style=MaterialTheme.typography.titleMedium)
                         Text(if(pageLoaded)"ОТКРЫТ" else "ЗАГРУЗКА",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.labelSmall)
@@ -325,7 +325,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                 }
             }
             Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
-                Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
                     Text("СОСТОЯНИЕ АГЕНТА",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
                     Text(status,color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodyMedium)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
@@ -336,7 +336,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                 }
             }
             Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
-                Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("ЖУРНАЛ ДЕЙСТВИЙ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
                     Text(log.ifBlank{"Пока нет записей. После запуска здесь появятся реальные наблюдения, переходы и решения агента."},color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodySmall,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
