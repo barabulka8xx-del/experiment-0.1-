@@ -52,9 +52,24 @@ Choose one useful next action. Keep observation concise.
         require(normalizedModelId.isNotBlank()) { "Не выбрана модель Gemini." }
         val brokerResponse = ApiBroker.generateGemini(apiKey, normalizedModelId, prompt, 2048)
         val root = brokerResponse.payload
-        val raw = root.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
-            .getJSONArray("parts").getJSONObject(0).getString("text")
-        val json = JSONObject(raw)
+        val candidates = root.optJSONArray("candidates")
+            ?: throw IllegalStateException("Gemini не вернул candidates.")
+        require(candidates.length() > 0) { "Gemini не вернул кандидата. Проверьте promptFeedback и доступность модели." }
+        val parts = candidates.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
+            ?: throw IllegalStateException("Gemini вернул ответ без content.parts.")
+        val raw = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }
+            .filter { it.isNotBlank() }.joinToString("\\n")
+        val cleaned = raw.trim()
+            .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val jsonText = if (cleaned.startsWith("{")) cleaned else {
+            val first = cleaned.indexOf('{')
+            val last = cleaned.lastIndexOf('}')
+            if (first >= 0 && last > first) cleaned.substring(first, last + 1)
+            else throw IllegalStateException("Модель вернула не JSON. Ответ: " + cleaned.take(500))
+        }
+        val json = try { JSONObject(jsonText) } catch (error: Exception) {
+            throw IllegalStateException("Не удалось разобрать JSON ответа Gemini: " + error.message + ". Ответ: " + jsonText.take(500))
+        }
         val action = json.optString("action", "finish")
         require(action in setOf("open_url", "save_note", "send_max", "command", "finish")) { "ИИ вернул неизвестное действие." }
         val usage = root.optJSONObject("usageMetadata")
