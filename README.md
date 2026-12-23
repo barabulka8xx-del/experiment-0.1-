@@ -1,11 +1,11 @@
-# EMPTY WORLD — Android app 0.68
+# EMPTY WORLD — Android app 0.69
 
 EMPTY WORLD V1 is an Android experiment with **one AI agent** operating a simulated computer. Gemini is the model engine, not a second agent identity. V2 and multi-agent interaction are outside this release.
 
 ## Release identity
 
-- `versionName = 0.68`
-- `versionCode = 10`
+- `versionName = 0.69`
+- `versionCode = 11`
 - Android: minSdk 26, targetSdk 35, compileSdk 35
 - Build: Gradle 8.9, Java 17, Android NDK 29.0.14206865
 - Linux runtime: Debian arm64 userspace through PRoot on the Android host kernel; this is not a full virtual machine.
@@ -18,13 +18,13 @@ The onboarding flow has three numbered screens:
 2. **Optional Linux tools and materials.** Shown after every newly installed base profile, including the extended profile. Packages include Python 3/pip, Git, Nano/Vim, C/C++ build tools, Node.js/npm, htop, zip/unzip, and network utilities. APT dry-run is available before confirming a package install. The user can skip optional materials.
 3. **Readiness diagnostics.** Shows installation state, ABI, available RAM, free device storage, measured rootfs size, installed packages, network state, and current quota accounting. The diagnostic can be skipped after the base environment is installed.
 
-The setup-complete flag prevents the onboarding gate from blocking later launches. Settings can reopen screens 1–3 without removing the installed Debian environment. The 250/500/1000 MB values are targets, not guaranteed measurements of the actual downloaded and installed sizes.
+The setup-complete flag prevents the onboarding gate from blocking later launches. On upgrade from 0.6, the three screens are shown once as a migration walkthrough; an already-installed Debian rootfs is reused. After completing that walkthrough, future launches skip it. Settings can reopen screens 1–3 without removing the installed Debian environment. The 250/500/1000 MB values are targets, not guaranteed measurements of the actual downloaded and installed sizes.
 
 ## Gemini API and credentials
 
 - API keys are encrypted with AES-GCM using an Android Keystore key.
 - Requests authenticate with the `x-goog-api-key` header. The key is never inserted into the agent prompt.
-- `ApiBroker` centralizes Gemini model discovery, validation, chat, and agent-generation HTTP requests. `ApiProvider` defines the provider boundary for future adapters; only Gemini is implemented in this release.
+- `ApiBroker` centralizes Gemini model discovery, validation, chat, and agent-generation HTTP requests. Agent generation uses the common GenerateContent request schema without optional `thinkingConfig` or JSON MIME parameters that are not accepted by every listed model; the parser accepts plain JSON or fenced JSON. `ApiProvider` defines the provider boundary for future adapters; only Gemini is implemented in this release.
 - The app requests the live `GET /v1beta/models` catalogue, filters for `generateContent`, reads model context/output limits, and performs a real test generation before accepting the selected model. There is no fixed Gemini model ID fallback.
 - Actual agent and ordinary-chat token usage is read from response `usageMetadata` when present and counted in the shared local resource meter.
 
@@ -59,7 +59,7 @@ Agent notes are stored locally by URL and displayed in red with an explicit “n
 
 MAX is a fictional application inside the virtual computer, not a separate agent. Incoming human messages are stored in the local MAX inbox and made available to the same agent. The interface includes clearly labelled fictional local profiles and sample feed entries. These demo profiles/feed entries are not real accounts and are not published to any service.
 
-The ordinary chat transcript is local to the experiment. Responses use the selected Gemini model through the API broker.
+The ordinary chat transcript is local to the experiment. Before sending, local system diagnostics are excluded and adjacent user/model turns are merged to satisfy Gemini's alternating conversation schema. Responses use the selected Gemini model through the API broker.
 
 ## Linux storage and package management
 
