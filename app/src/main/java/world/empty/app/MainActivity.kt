@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) { emptyList() }
                 store.change { it.copy(messages = saved, readiness = linux.readinessReport(), selectedModel = modelPrefs.getString("id", it.selectedModel) ?: it.selectedModel,
                     apiMessage = if (keyStore.hasKey()) "API-ключ уже сохранён в Android Keystore." else "Подключите API для запуска одного ИИ.") }
-                if (linux.isInstalled()) store.change { it.copy(setupStep = 3) }
+                if (linux.isInstalled()) store.change { it.copy(setupStep = if (prefs.getBoolean("setup_complete", false)) 3 else 2) }
             }
 
             EmptyWorldTheme {
@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
                             onSelect = { item ->
                                 activeExperimentId = item.id
                                 homeSettings = false
-                                store.change { it.copy(setupStep = if (LinuxEnvironment(context, item.id).isInstalled()) 3 else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
+                                store.change { it.copy(setupStep = if (LinuxEnvironment(context, item.id).isInstalled()) { if (context.getSharedPreferences("empty_world_experiment_${item.id}", 0).getBoolean("setup_complete", false)) 3 else 2 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
                                 scope.launch {
@@ -171,8 +171,8 @@ class MainActivity : ComponentActivity() {
                             onProfile = { v -> store.change { it.copy(profile = v) } },
                             onStep = { v -> store.change { it.copy(setupStep = v) } },
                             onInstall = {
+                                store.change { it.copy(setupStep = 1, installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
                                 scope.launch {
-                                    store.change { it.copy(installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
                                     try {
                                         linux.install { msg ->
                                             store.change { old -> old.copy(installProgress = msg,
@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         val pkgs = basePackages(state.profile)
                                         withContext(Dispatchers.IO) { linux.installPackages(pkgs) }
-                                        store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Базовый комплект установлен.") }
+                                        store.change { it.copy(installBusy = false, setupStep = 2, installProgress = "Базовый комплект установлен.") }
                                     } catch (e: Exception) {
                                         store.change { it.copy(installBusy = false, installProgress = "Ошибка: ${e.message ?: "неизвестно"}") }
                                     }
@@ -189,20 +189,20 @@ class MainActivity : ComponentActivity() {
                             onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg) } },
                             onInstallExtras = {
                                 val selected = state.extras.toList()
-                                if (selected.isEmpty()) store.change { it.copy(setupStep = 2, readiness = linux.readinessReport()) }
+                                if (selected.isEmpty()) store.change { it.copy(setupStep = 3, readiness = linux.readinessReport()) }
                                 else scope.launch {
                                     store.change { it.copy(extraBusy = true, extraMessage = "Установка выбранных пакетов…") }
                                     try {
                                         val packagesToInstall = selected.flatMap { if (it == "nano") listOf("nano", "vim") else listOf(it) }
                                         val result = linux.installPackages(packagesToInstall)
-                                        store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1600), setupStep = 2, readiness = linux.readinessReport()) }
+                                        store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1600), setupStep = 3, readiness = linux.readinessReport()) }
                                     } catch (e: Exception) {
                                         store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
                                     }
                                 }
                             },
                             onRefresh = { store.change { it.copy(readiness = linux.readinessReport()) } },
-                            onStart = { store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) } },
+                            onStart = { prefs.edit().putBoolean("setup_complete", true).apply(); store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) } },
                             onRetry = { store.change { it.copy(setupStep = 0) } }
                         )
                     } else if (state.agentConsole) {
@@ -368,6 +368,24 @@ private fun SetupWizard(
                 }
             }
             1 -> {
+                Text("Установка Linux", style = MaterialTheme.typography.headlineSmall, color = EwText)
+                Text("Устанавливается выбранная Debian-среда. Приложение перейдёт дальше после реального завершения установки.", color = EwMuted)
+                CardBox(Modifier.fillMaxWidth()) {
+                    Text(state.profile.uppercase() + " · УСТАНОВКА", color = EwAmber, style = MaterialTheme.typography.labelLarge)
+                    if (state.installPercent > 0) {
+                        Text(state.installPercent.toString() + "%", style = MaterialTheme.typography.headlineLarge, color = EwText)
+                        LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
+                    } else {
+                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
+                    }
+                    Text(state.installProgress, color = EwText)
+                    Text("Отображается фактический статус установщика. Скорость не подменяется расчётной анимацией.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                if (!state.installBusy && state.installProgress.startsWith("Ошибка:")) {
+                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к выбору комплекта") }
+                }
+            }
+            2 -> {
                 Text("Дополнительные инструменты", style = MaterialTheme.typography.headlineSmall)
                 Text("Выберите нужное. Все пакеты загружаются из Debian APT; можно пропустить этот шаг.", color = EwMuted)
                 extraCatalog.forEach { item ->
@@ -386,21 +404,14 @@ private fun SetupWizard(
                 Text("Оценка выбранного объёма зависит от зависимостей APT; точный расчёт покажет установщик.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
                 if (state.extraMessage.isNotBlank()) Text(state.extraMessage, color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onStep(2); onRefresh() }, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text("Пропустить") }
+                    OutlinedButton(onClick = onStart, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text("Пропустить") }
                     Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Установить выбранное") }
                 }
             }
             else -> {
-                Text("Проверка готовности", style = MaterialTheme.typography.headlineSmall)
-                val report = state.readiness.ifBlank { linux.readinessReport() }
-                val ready = report.contains("Можно запускать")
-                CardBox {
-                    Text(if (ready) "Можно запускать эксперимент" else "Нужно исправить", color = if (ready) EwOk else EwError, style = MaterialTheme.typography.titleMedium)
-                    Text(report, fontFamily = FontFamily.Monospace, color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                }
-                Button(onClick = onStart, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Начать эксперимент") }
-                OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к настройке") }
-                Text("Подключение API можно выполнить во вкладке Настройки.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Настройка завершена", style = MaterialTheme.typography.headlineSmall)
+                Text("Все обязательные этапы пройдены.", color = EwMuted)
+                Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Открыть EMPTY WORLD") }
             }
         }
     }
@@ -414,7 +425,7 @@ private fun ProfileChoice(title: String, size: String, subtitle: String, selecte
         colors = CardDefaults.cardColors(containerColor = if (selected) EwSelected else EwCard),
         border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) EwAmber else EwBorder)
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(16.dp).heightIn(max = 250.dp).verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = selected, onClick = onClick)
                 Column(Modifier.weight(1f)) {
