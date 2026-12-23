@@ -639,7 +639,8 @@ private fun PcObserver(experimentId: String) {
         WebView(context).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.allowFileAccess = false; settings.allowContentAccess = false
-            webChromeClient = WebChromeClient()
+            settings.setGeolocationEnabled(true)
+            webChromeClient = rememberLocationAwareWebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, address: String) {
                     url = address; pageTitle = view.title ?: address
