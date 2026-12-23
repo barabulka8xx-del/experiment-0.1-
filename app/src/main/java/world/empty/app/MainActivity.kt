@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
             val keyStore = remember(experimentKey) { ApiKeyStore(context, experimentKey) }
             val prefs = remember(experimentKey) { context.getSharedPreferences("empty_world_experiment_$experimentKey", 0) }
             val modelPrefs = remember(experimentKey) { context.getSharedPreferences("empty_world_model_info_$experimentKey", 0) }
+            val baseProfileReady = linux.isInstalled() && (prefs.contains("linux_profile") || prefs.getBoolean("setup_complete", false))
 
             LaunchedEffect(activeExperimentId) {
                 if (activeExperimentId.isBlank()) return@LaunchedEffect
@@ -117,7 +118,11 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) { emptyList() }
                 store.change { it.copy(messages = saved, readiness = linux.readinessReport(), selectedModel = modelPrefs.getString("id", it.selectedModel) ?: it.selectedModel,
                     apiMessage = if (keyStore.hasKey()) "API-ключ уже сохранён в Android Keystore." else "Подключите API для запуска одного ИИ.") }
-                if (linux.isInstalled()) {
+                if (linux.isInstalled() && prefs.getBoolean("setup_complete", false) && !prefs.contains("linux_profile")) {
+                    prefs.edit().putString("linux_profile", "legacy").apply()
+                }
+                val baseReady = linux.isInstalled() && (prefs.contains("linux_profile") || prefs.getBoolean("setup_complete", false))
+                if (baseReady) {
                     val complete = prefs.getBoolean("setup_complete", false)
                     store.change { it.copy(setupStep = if (complete) 3 else 1) }
                 }
@@ -144,8 +149,10 @@ class MainActivity : ComponentActivity() {
                                 activeExperimentId = item.id
                                 homeSettings = false
                                 val selectedLinux = LinuxEnvironment(context, item.id)
-                                val complete = context.getSharedPreferences("empty_world_experiment_${item.id}", 0).getBoolean("setup_complete", false)
-                                store.change { it.copy(setupStep = if (selectedLinux.isInstalled()) { if (complete) 3 else 1 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
+                                val selectedPrefs = context.getSharedPreferences("empty_world_experiment_${item.id}", 0)
+                                val complete = selectedPrefs.getBoolean("setup_complete", false)
+                                val baseReady = selectedLinux.isInstalled() && (selectedPrefs.contains("linux_profile") || complete)
+                                store.change { it.copy(setupStep = if (baseReady) { if (complete) 3 else 1 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
                                 scope.launch {
@@ -180,7 +187,12 @@ class MainActivity : ComponentActivity() {
                                     store.change { it.copy(installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
                                     try {
                                         if (linux.isInstalled()) {
-                                            store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Установленный Debian будет использован повторно.") }
+                                            if (!prefs.contains("linux_profile") && !prefs.getBoolean("setup_complete", false)) {
+                                                val recoveryPackages = basePackages(state.profile)
+                                                withContext(Dispatchers.IO) { linux.installPackages(recoveryPackages) }
+                                                prefs.edit().putString("linux_profile", state.profile).apply()
+                                            }
+                                            store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Существующий Debian использован; повторная загрузка не требуется.") }
                                             return@launch
                                         }
                                         linux.install { msg ->
@@ -231,7 +243,7 @@ class MainActivity : ComponentActivity() {
                                 store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) }
                             },
                             onRetry = { store.change { it.copy(setupStep = 0) } },
-                            linuxInstalled = linux.isInstalled()
+                            linuxInstalled = baseProfileReady
                         )
                     } else if (state.agentConsole) {
                         ExperimentScreen(experimentId = activeExperimentId, onBack = { store.change { it.copy(agentConsole = false) } })
