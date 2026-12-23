@@ -43,6 +43,7 @@ fun ProfileScreen(onBack: () -> Unit) {
         "wget" to "wget · загрузка файлов",
         "procps" to "procps · процессы и системные сведения"
     )
+    val removable = setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential", "nodejs", "npm", "htop", "unzip", "zip", "procps", "less", "file", "dnsutils")
     Column(
         Modifier.fillMaxSize().background(EmptyWorldPalette.background)
             .statusBarsPadding().navigationBarsPadding().imePadding()
@@ -99,7 +100,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                             color = if (pkg in installed) EmptyWorldPalette.success else EmptyWorldPalette.muted,
                             style = MaterialTheme.typography.labelSmall)
                     }
-                    if (pkg in installed) {
+                    if (pkg in installed && pkg in removable) {
                         OutlinedButton(enabled = !busy, onClick = {
                             scope.launch {
                                 busy = true
@@ -112,6 +113,8 @@ fun ProfileScreen(onBack: () -> Unit) {
                                 } finally { busy = false }
                             }
                         }) { Text("Удалить") }
+                    } else if (pkg in installed) {
+                        Text("Системный пакет", color = EmptyWorldPalette.muted, style = MaterialTheme.typography.labelSmall)
                     } else {
                         Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                             TextButton(enabled = linux.isInstalled() && !busy, onClick = {
