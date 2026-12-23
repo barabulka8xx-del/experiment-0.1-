@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
                                     try {
                                         val packagesToPreview = selected.flatMap { if (it == "nano") listOf("nano", "vim") else listOf(it) }
                                         val result = linux.previewInstallPackages(packagesToPreview)
-                                        store.change { it.copy(extraBusy = false, extraMessage = "ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT\\n" + result.takeLast(2400)) }
+                                        store.change { it.copy(extraBusy = false, extraMessage = "ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT\n" + result.takeLast(2400)) }
                                     } catch (e: Exception) {
                                         store.change { it.copy(extraBusy = false, extraMessage = "Ошибка APT dry-run: " + (e.message ?: "неизвестно")) }
                                     }
@@ -324,7 +324,7 @@ class MainActivity : ComponentActivity() {
                                             "remove" -> linux.removePackages(if (pkg == "nano") listOf("nano", "vim") else listOf(pkg))
                                             else -> linux.updatePackages()
                                         }
-                                        val displayed = if (action == "preview") "APT PREVIEW:$pkg\\n" + result else result
+                                        val displayed = if (action == "preview") "APT PREVIEW:$pkg\n" + result else result
                                         store.change { it.copy(extraBusy = false, extraMessage = displayed.takeLast(2200), readiness = linux.readinessReport()) }
                                     } catch (e: Exception) {
                                         store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
