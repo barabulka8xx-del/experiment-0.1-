@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
                                     itemPrefs.edit().putInt("setup_flow_version", 1).putBoolean("setup_complete", false).apply()
                                 }
                                 val installed = LinuxEnvironment(context, item.id).isInstalled()
-                                val nextStep = if (needsSetupRefresh) 0 else if (installed && itemPrefs.getBoolean("setup_complete", false)) 3 else if (installed) 2 else 0
+                                val nextStep = if (installed && itemPrefs.getBoolean("setup_complete", false)) 3 else 0
                                 store.change { it.copy(setupStep = nextStep, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
