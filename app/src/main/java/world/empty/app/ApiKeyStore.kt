@@ -60,7 +60,7 @@ data class GeminiModelInfo(
 )
 
 object GeminiApi {
-    const val MODEL_ID = "gemini-3.8-flash"
+    const val MODEL_ID = ""
     private const val BASE = "https://generativelanguage.googleapis.com/v1beta"
 
     suspend fun listModels(apiKey: String): List<GeminiModelInfo> = withContext(Dispatchers.IO) {
