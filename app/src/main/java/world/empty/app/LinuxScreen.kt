@@ -105,11 +105,11 @@ fun LinuxScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text("Вывод", style = MaterialTheme.typography.titleSmall)
         Box(
-            Modifier.fillMaxWidth().weight(1f).background(Color(0xFF101820)).padding(12.dp)
+            Modifier.fillMaxWidth().weight(1f).background(EmptyWorldPalette.surface).padding(12.dp)
         ) {
             Text(
                 output,
-                color = Color(0xFFE0F2E9),
+                color = EmptyWorldPalette.text,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.verticalScroll(rememberScrollState())
             )
