@@ -507,6 +507,10 @@ private fun TelemetryPanel(experimentId:String){
  val context=LocalContext.current
  val prefs=remember(experimentId){context.getSharedPreferences("empty_world_experiment_$experimentId",0)}
  val keyStore=remember(experimentId){ApiKeyStore(context,experimentId)}
+ val modelPrefs=remember(experimentId){context.getSharedPreferences("empty_world_model_info_$experimentId",0)}
+ val savedInputLimit=modelPrefs.getLong("input_limit",0L)
+ val savedOutputLimit=modelPrefs.getLong("output_limit",0L)
+ val savedModelName=modelPrefs.getString("display_name",state.selectedModel)?:state.selectedModel
  val meter=remember(experimentId){ResourceMeter(context,experimentId)}
  var snapshot by remember{mutableStateOf(meter.snapshot())}
  LaunchedEffect(experimentId){while(true){kotlinx.coroutines.delay(2500);snapshot=meter.snapshot()}}
@@ -745,7 +749,7 @@ private fun SettingsPanel(
       MatteCard{
        Text("Параметры модели",color=EwText,style=MaterialTheme.typography.titleLarge)
        Text("Активная модель: "+state.selectedModel,color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
-       Text("Входной и выходной контекст: значения из ответа модели после успешной проверки.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+       Text(if(savedInputLimit>0L||savedOutputLimit>0L) "Модель: "+savedModelName+" · вход: "+savedInputLimit+" · выход: "+savedOutputLimit+" токенов." else "Лимиты контекста появятся после успешной проверки модели.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
       }
      }
      1->{
