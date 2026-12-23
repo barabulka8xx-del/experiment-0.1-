@@ -419,7 +419,7 @@ private fun SetupWizard(
                 OutlinedButton(onClick = onPreviewExtras, enabled = state.extras.isNotEmpty() && !state.extraBusy, modifier = Modifier.fillMaxWidth()) { Text("Рассчитать размер и зависимости · APT dry-run") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onStep(2); onRefresh() }, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text("Пропустить") }
-                    Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Установить выбранное") }
+                    Button(onClick = { if (state.extras.isNotEmpty() && !state.extraMessage.startsWith("ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT")) onPreviewExtras() else onInstallExtras() }, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "APT…" else if (state.extras.isEmpty()) "Продолжить" else if (!state.extraMessage.startsWith("ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ APT")) "Рассчитать перед установкой" else "Подтвердить установку") }
                 }
             }
             else -> {
