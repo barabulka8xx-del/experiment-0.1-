@@ -20,9 +20,9 @@ object EmptyWorldPalette {
     val border = Color(0x12FFFFFF)
     val text = Color(0xFFF0F4F8)
     val muted = Color(0xFF8B949E)
-    val warning = Color(0xFFD29922)
-    val success = Color(0xFF3FB950)
-    val error = Color(0xFFF85149)
+    val warning = Color(0xFFFFB020)
+    val success = Color(0xFF00E5FF)
+    val error = Color(0xFFFF4D5E)
 }
 
 @Composable
