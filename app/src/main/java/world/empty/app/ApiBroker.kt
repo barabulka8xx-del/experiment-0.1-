@@ -7,10 +7,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Provider boundary for agent model traffic. API keys are transport credentials only. */
+/** Provider boundary for model traffic. Credentials are transport-only and never part of prompts. */
 interface ApiProvider {
     val id: String
-    suspend fun generate(apiKey: String, modelId: String, prompt: String, maxOutputTokens: Int): BrokerResult
+    suspend fun request(apiKey: String, path: String, method: String, body: JSONObject? = null): JSONObject
 }
 
 data class BrokerResult(val payload: JSONObject, val httpStatus: Int)
@@ -18,26 +18,39 @@ data class BrokerResult(val payload: JSONObject, val httpStatus: Int)
 object ApiBroker {
     private const val GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
-    suspend fun generateGemini(apiKey: String, modelId: String, prompt: String, maxOutputTokens: Int = 2048): BrokerResult =
+    suspend fun getGemini(apiKey: String, path: String): JSONObject =
+        requestGemini(apiKey, path, "GET", null)
+
+    suspend fun postGemini(apiKey: String, path: String, body: JSONObject): JSONObject =
+        requestGemini(apiKey, path, "POST", body)
+
+    suspend fun generateGemini(apiKey: String, modelId: String, prompt: String, maxOutputTokens: Int = 2048): BrokerResult {
+        val safeModel = modelId.trim().removePrefix("models/")
+        require(safeModel.matches(Regex("[A-Za-z0-9._-]+"))) { "Некорректный идентификатор модели." }
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
+                .put("maxOutputTokens", maxOutputTokens).put("thinkingConfig", JSONObject().put("thinkingLevel", "HIGH")))
+        return BrokerResult(requestGemini(apiKey, "/models/" + safeModel + ":generateContent", "POST", body), 200)
+    }
+
+    private suspend fun requestGemini(apiKey: String, path: String, method: String, body: JSONObject?): JSONObject =
         withContext(Dispatchers.IO) {
             require(apiKey.isNotBlank()) { "API-ключ не настроен." }
-            val safeModel = modelId.trim().removePrefix("models/")
-            require(safeModel.matches(Regex("[A-Za-z0-9._-]+"))) { "Некорректный идентификатор модели." }
-            val connection = (URL(GEMINI_BASE + "/models/" + safeModel + ":generateContent").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
+            require(path.startsWith("/") && !path.contains("..")) { "Недопустимый путь API." }
+            val connection = (URL(GEMINI_BASE + path).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
                 connectTimeout = 15000
                 readTimeout = 60000
-                doOutput = true
                 setRequestProperty("x-goog-api-key", apiKey.trim())
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
+                if (body != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
             }
             try {
-                val body = JSONObject()
-                    .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                    .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
-                        .put("maxOutputTokens", maxOutputTokens).put("thinkingConfig", JSONObject().put("thinkingLevel", "HIGH")))
-                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val status = connection.responseCode
                 val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
@@ -47,7 +60,7 @@ object ApiBroker {
                     val retry = Regex("retryDelay[^0-9]*([0-9]+)").find(raw)?.groupValues?.get(1)?.toLongOrNull()
                     throw ApiRequestException("Gemini API HTTP " + status + ": " + message, status, retry)
                 }
-                BrokerResult(JSONObject(raw), status)
+                JSONObject(raw)
             } finally {
                 connection.disconnect()
             }
