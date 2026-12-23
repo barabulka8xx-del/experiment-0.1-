@@ -94,8 +94,8 @@ private class UiStateStore {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(5, 5, 5)
-        window.navigationBarColor = android.graphics.Color.rgb(5, 5, 5)
+        window.statusBarColor = android.graphics.Color.rgb(11, 11, 10)
+        window.navigationBarColor = android.graphics.Color.rgb(11, 11, 10)
         window.decorView.systemUiVisibility = 0
         val root = File(filesDir, "empty-world").apply { mkdirs() }
         val budget = StorageBudget(root)
