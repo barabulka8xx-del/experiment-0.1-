@@ -567,11 +567,23 @@ private fun PcObserver(experimentId: String) {
         WebView(context).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.allowFileAccess = false; settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
             webChromeClient = WebChromeClient()
+            setDownloadListener { _, _, _, _, _ -> }
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                    request.url.scheme != "http" && request.url.scheme != "https"
+                override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (request.method != "GET" || (request.url.scheme != "http" && request.url.scheme != "https"))
+                        return android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream("Read-only mode".toByteArray()))
+                    return super.shouldInterceptRequest(view, request)
+                }
                 override fun onPageFinished(view: WebView, address: String) {
+                    if (!address.startsWith("http://") && !address.startsWith("https://")) { view.stopLoading(); return }
                     url = address; pageTitle = view.title ?: address
                     prefs.edit().putString("current_url", address).putString("current_app", "browser").apply()
+                    view.evaluateJavascript("(function(){document.querySelectorAll('form,input,textarea,select,button,[contenteditable=true]').forEach(function(e){e.disabled=true;e.setAttribute('disabled','disabled');e.setAttribute('contenteditable','false');});document.addEventListener('submit',function(e){e.preventDefault();e.stopImmediatePropagation();},true);})();", null)
                 }
             }
             loadUrl(url)
