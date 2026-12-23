@@ -241,7 +241,8 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
         val installed = isInstalled()
         val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val capabilities = network.getNetworkCapabilities(network.activeNetwork)
-        val online = capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+        val online = capabilities != null &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         return buildString {
             appendLine("Linux: ${if (installed) "установлена" else "не установлена"}")
