@@ -66,7 +66,7 @@ fun ExperimentHome(
 ){
  var showCreate by remember{mutableStateOf(false)}
  val p=EmptyWorldPalette
- Column(Modifier.fillMaxSize().background(p.background).statusBarsPadding().navigationBarsPadding()){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()){
   Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
     Text("EMPTY WORLD",color=p.gold,style=MaterialTheme.typography.titleLarge)
