@@ -87,8 +87,8 @@ private class UiStateStore {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 10, 13)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 10, 13)
+        window.statusBarColor = android.graphics.Color.rgb(5, 5, 5)
+        window.navigationBarColor = android.graphics.Color.rgb(5, 5, 5)
         window.decorView.systemUiVisibility = 0
         val root = File(filesDir, "empty-world").apply { mkdirs() }
         val budget = StorageBudget(root)
@@ -122,12 +122,8 @@ class MainActivity : ComponentActivity() {
 
             EmptyWorldTheme {
                 Surface(
-                    Modifier.fillMaxSize().background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Color(0xFF0B0D11), EwBg, Color(0xFF080A0D))
-                        )
-                    ),
-                    color = Color.Transparent
+                    Modifier.fillMaxSize().background(EwBg),
+                    color = EwBg
                 ) {
                     if (activeExperimentId.isBlank()) {
                         ExperimentHome(
@@ -399,7 +395,7 @@ private fun SetupWizard(
             factIndex = (factIndex + 1) % installationFacts.size
         }
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -408,20 +404,23 @@ private fun SetupWizard(
         Spacer(Modifier.height(20.dp))
         when (state.setupStep) {
             0 -> {
-                Text("Базовая Linux-среда", style = MaterialTheme.typography.headlineSmall)
-                Text("Linux userspace поверх ядра Android, не отдельная виртуальная машина. Интернет нужен уже на старте.", color = EwMuted)
-                Spacer(Modifier.height(18.dp))
-                ProfileChoice("Минимальный", "~250 МБ", "Эксперимент запустится, но с ограничениями", state.profile == "minimal", { onProfile("minimal") },
-                    listOf("Debian userspace, оболочка и базовые команды", "Пакетный менеджер, сеть и сертификаты", "Браузер остаётся на стороне Android/WebView"),
-                    listOf("Нет компиляторов и крупных сред разработки", "Часть действий потребует установки пакетов"))
-                ProfileChoice("Средний", "~500 МБ", "Больше системных возможностей и инструментов", state.profile == "standard", { onProfile("standard") },
-                    listOf("Всё из минимального", "Утилиты файлов, процессов, архивов и диагностики"),
-                    listOf("Больше места и дольше загрузка", "Языковые среды и крупные инструменты не включены"))
-                ProfileChoice("Расширенный", "~1000 МБ", "Расширенная Linux-среда", state.profile == "extended", { onProfile("extended") },
-                    listOf("Всё из среднего", "Дополнительные системные компоненты"),
-                    listOf("Максимальный объём загрузки", "Это не всё ПО; инструменты разработки выбираются отдельно"))
-                Text("Размеры — ориентиры. Реальный объём зависит от архитектуры и зависимостей.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
-                Text("Свободно на устройстве: ${formatGiB(context.filesDir.usableSpace)} ГБ", fontFamily = FontFamily.Monospace)
+                Text("Собери среду ИИ", style = MaterialTheme.typography.headlineMedium, color = EwText)
+                Text("Выбери один базовый комплект. Установка Linux обязательна; дополнительные инструменты можно будет пропустить.", color = EwMuted)
+                Spacer(Modifier.height(8.dp))
+                ProfileChoice("Минимальный", "250 МБ", "Лёгкая среда для базовых задач", state.profile == "minimal", { onProfile("minimal") },
+                    listOf("Debian ARM64 userspace", "APT, сеть, сертификаты и базовая оболочка", "curl, wget и сетевые инструменты"),
+                    listOf("Без компиляторов и языковых сред", "Для разработки потребуются дополнительные пакеты"))
+                ProfileChoice("Стандартный", "500 МБ", "Оптимальный баланс возможностей и размера", state.profile == "standard", { onProfile("standard") },
+                    listOf("Всё из минимального комплекта", "Диагностика процессов и сети", "Архиваторы и файловые утилиты"),
+                    listOf("Нет крупных сред разработки", "Занимает больше места, чем минимальный"))
+                ProfileChoice("Расширенный", "1 ГБ", "Расширенная системная база", state.profile == "extended", { onProfile("extended") },
+                    listOf("Всё из стандартного комплекта", "Дополнительные системные инструменты", "Расширенная диагностика и обслуживание"),
+                    listOf("Требует больше диска и времени", "Инструменты разработки всё ещё выбираются отдельно"))
+                Text("Указан ориентировочный размер комплекта. Фактическое место зависит от Debian, архитектуры и зависимостей APT.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
+                CardBox(Modifier.fillMaxWidth()) {
+                    Text("ХРАНИЛИЩЕ УСТРОЙСТВА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("${formatGiB(context.filesDir.usableSpace)} ГБ доступно", color = EwText, fontFamily = FontFamily.Monospace)
+                }
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onInstall, enabled = !state.installBusy && linux.engineAvailable(), modifier = Modifier.fillMaxWidth()) {
                     Text(if (state.installBusy) "Установка…" else "Установить комплект")
@@ -436,7 +435,7 @@ private fun SetupWizard(
                 Text("Установка Linux", style = MaterialTheme.typography.headlineSmall, color = EwText)
                 Text("Устанавливается выбранная Debian-среда. Приложение перейдёт дальше после реального завершения установки.", color = EwMuted)
                 CardBox(Modifier.fillMaxWidth()) {
-                    Text(state.profile.uppercase() + " · УСТАНОВКА", color = EwAmber, style = MaterialTheme.typography.labelLarge)
+                    Text(when (state.profile) { "standard" -> "СТАНДАРТНЫЙ · 500 МБ"; "extended" -> "РАСШИРЕННЫЙ · 1 ГБ"; else -> "МИНИМАЛЬНЫЙ · 250 МБ" }, color = EwAmber, style = MaterialTheme.typography.labelLarge)
                     if (state.installPercent > 0) {
                         Text(state.installPercent.toString() + "%", style = MaterialTheme.typography.headlineLarge, color = EwText)
                         LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
@@ -444,7 +443,7 @@ private fun SetupWizard(
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
                     }
                     Text(state.installProgress, color = EwText)
-                    Text("Отображается фактический статус установщика. Скорость не подменяется расчётной анимацией.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("Ход установки обновляется по сообщениям Linux installer. Скорость сети не показывается, если установщик не предоставляет достоверное значение.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                 }
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -474,9 +473,9 @@ private fun SetupWizard(
                 }
                 Text("Оценка выбранного объёма зависит от зависимостей APT; точный расчёт покажет установщик.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
                 if (state.extraMessage.isNotBlank()) Text(state.extraMessage, color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onStart, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text("Пропустить") }
-                    Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Установить выбранное") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onStart, enabled = !state.extraBusy, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Пропустить") }
+                    Button(onClick = onInstallExtras, enabled = !state.extraBusy, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) { Text(if (state.extraBusy) "Установка…" else if (state.extras.isEmpty()) "Продолжить" else "Скачать выбранное") }
                 }
             }
             else -> {
@@ -493,10 +492,10 @@ private fun ProfileChoice(title: String, size: String, subtitle: String, selecte
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = if (selected) EwSelected else EwCard),
-        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) EwAmber else EwBorder)
+        colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF211D15) else Color(0xFF121212)),
+        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) EwAmber else Color(0xFF292929))
     ) {
-        Column(Modifier.padding(16.dp).heightIn(max = 250.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(16.dp).heightIn(min = 150.dp, max = 235.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = selected, onClick = onClick)
                 Column(Modifier.weight(1f)) {
@@ -523,7 +522,7 @@ private fun MainShell(
     onExtraAction: (String, String) -> Unit, installedPackages: Set<String>, linuxInstalled: Boolean,
     readiness: String, onLaunchAgent: () -> Unit, onRestartSetup: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(EwBg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
