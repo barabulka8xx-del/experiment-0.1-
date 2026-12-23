@@ -1,11 +1,14 @@
 package world.empty.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -14,107 +17,75 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun LinuxScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val linux = remember { LinuxEnvironment(context) }
-    val scope = rememberCoroutineScope()
-    var installed by remember { mutableStateOf(linux.isInstalled()) }
-    var command by remember { mutableStateOf("uname -a && cat /etc/os-release") }
-    var output by remember { mutableStateOf("EMPTY WORLD Linux · Debian arm64\nПроверка локальной Linux-среды…") }
-    var busy by remember { mutableStateOf(false) }
-    var selectedProfile by remember { mutableStateOf("minimal") }
-    var showExtras by remember { mutableStateOf(false) }
-
-    EmptyWorldTheme {
-    if (showExtras) {
-        ProfileScreen(onBack = { showExtras = false })
-    } else Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(18.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack) { Text("Назад") }
-            Text("Linux-среда", color = EmptyWorldPalette.text, style = MaterialTheme.typography.headlineSmall)
-        }
-        Text("Debian arm64 · PRoot · работает на процессоре телефона", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        Text("Rootfs: " + if (installed) "установлен" else "не установлен")
-        Text("Размер rootfs: ${"%.1f".format(linux.storageBytes() / 1048576.0)} МБ")
-        if (!installed) {
-            Text("Выберите комплект Linux", style = MaterialTheme.typography.titleMedium)
-            listOf(
-                Triple("minimal", "Минимальный · около 250 МБ", "Интернет, оболочка и базовые команды. Возможности ограничены."),
-                Triple("standard", "Средний · около 500 МБ", "Дополнительные системные утилиты, архивы и диагностика."),
-                Triple("extended", "Расширенный · около 1 ГБ", "Более широкий набор инструментов; не включает всё.")
-            ).forEach { (id, title, description) ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RadioButton(selected = selectedProfile == id, onClick = { selectedProfile = id })
-                    Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleSmall)
-                        Text(description, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            Text("Размеры ориентировочные. Фактический объём зависит от Debian и зависимостей. После установки любого комплекта дополнительные материалы выбираются отдельно в Профиле.")
-            Button(
-                enabled = !busy && linux.engineAvailable(),
-                onClick = {
-                    scope.launch {
-                        busy = true
-                        output = "Подготовка Linux…"
-                        try {
-                            linux.install { output = it }
-                            val profilePackages = when (selectedProfile) {
-                                "standard" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "procps", "unzip", "zip", "less", "file")
-                                "extended" -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping", "dnsutils", "procps", "unzip", "zip", "less", "file", "psmisc", "lsof", "tree", "rsync", "strace")
-                                else -> listOf("ca-certificates", "curl", "wget", "iproute2", "iputils-ping")
-                            }
-                            output = "Установка выбранного комплекта…"
-                            linux.installPackages(profilePackages)
-                            installed = true
-                            showExtras = true
-                            output = "Комплект установлен. Дополнительные материалы доступны в разделе Профиль.\n" + linux.readinessReport()
-                        } catch (e: Exception) {
-                            output = "Ошибка установки: ${e.message}"
-                        } finally { busy = false }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Установка…" else "Установить выбранный комплект") }
-            if (!linux.engineAvailable()) {
-                Text("PRoot engine не найден в APK. Сборка должна включать нативные библиотеки arm64.", color = MaterialTheme.colorScheme.error)
-            }
-        } else {
-            OutlinedTextField(
-                value = command,
-                onValueChange = { command = it },
-                label = { Text("Команда Linux") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2
-            )
-            Button(
-                enabled = !busy && command.isNotBlank(),
-                onClick = {
-                    scope.launch {
-                        busy = true
-                        try { output = linux.run(command) }
-                        catch (e: Exception) { output = "Ошибка: ${e.message}" }
-                        finally { busy = false }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Выполняется…" else "Выполнить команду") }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text("Вывод", style = MaterialTheme.typography.titleSmall)
-        Box(
-            Modifier.fillMaxWidth().weight(1f).background(Color(0xFF101820)).padding(12.dp)
-        ) {
-            Text(
-                output,
-                color = Color(0xFFE0F2E9),
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            )
-        }
-        Text("Команды запускаются внутри Debian rootfs. Это userspace поверх ядра Android, не отдельная виртуальная машина.", style = MaterialTheme.typography.labelSmall)
+fun LinuxScreen(onBack:()->Unit){
+ val context=LocalContext.current
+ val linux=remember{LinuxEnvironment(context)}
+ val scope=rememberCoroutineScope()
+ var installed by remember{mutableStateOf(linux.isInstalled())}
+ var command by remember{mutableStateOf("uname -a && cat /etc/os-release")}
+ var output by remember{mutableStateOf("Проверка Debian rootfs…")}
+ var busy by remember{mutableStateOf(false)}
+ var selectedProfile by remember{mutableStateOf("minimal")}
+ var showExtras by remember{mutableStateOf(false)}
+ val p=EmptyWorldPalette
+ if(showExtras){ProfileScreen(onBack={showExtras=false});return}
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   TextButton(onClick=onBack){Text("← Назад",color=p.muted)}
+   Spacer(Modifier.weight(1f))
+   Text("LINUX · 0.6",color=p.gold,style=MaterialTheme.typography.labelMedium)
+  }
+  Text("Linux-среда",color=p.text,style=MaterialTheme.typography.headlineMedium)
+  Text("Debian ARM64 · PRoot · процессор Android",color=p.muted,style=MaterialTheme.typography.bodySmall)
+  MatteCard{
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text("СОСТОЯНИЕ ROOTFS",color=p.muted,style=MaterialTheme.typography.labelSmall)
+    Text(if(installed)"DEBIAN УСТАНОВЛЕН" else "DEBIAN НЕ УСТАНОВЛЕН",color=if(installed)p.success else p.error,style=MaterialTheme.typography.titleLarge)
+    Text("Фактический размер: ${"%.1f".format(linux.storageBytes()/1048576.0)} МБ",color=p.muted,fontFamily=FontFamily.Monospace)
+    Text("Движок PRoot: ${if(linux.engineAvailable())"доступен" else "не найден"}",color=p.muted,style=MaterialTheme.typography.bodySmall)
+   }
+  }
+  if(!installed){
+   Text("Выбери базовый комплект",color=p.text,style=MaterialTheme.typography.titleLarge)
+   listOf(Triple("minimal","Минимальный · около 250 МБ","Базовая оболочка, сеть и сертификаты."),Triple("standard","Стандартный · около 500 МБ","Системная диагностика и архиваторы."),Triple("extended","Расширенный · около 1 ГБ","Расширенный набор системных инструментов.")).forEach{(id,title,desc)->
+    MatteCard(modifier=Modifier.clickable{selectedProfile=id},selected=selectedProfile==id){
+     Row(verticalAlignment=Alignment.CenterVertically){
+      RadioButton(selected=selectedProfile==id,onClick={selectedProfile=id},colors=RadioButtonDefaults.colors(selectedColor=p.gold))
+      Column(Modifier.weight(1f)){Text(title,color=p.text,style=MaterialTheme.typography.titleSmall);Text(desc,color=p.muted,style=MaterialTheme.typography.bodySmall)}
+     }
     }
+   }
+   Button(enabled=!busy&&linux.engineAvailable(),onClick={
+    scope.launch{
+     busy=true;output="Подготовка загрузки Debian…"
+     try{
+      linux.install{output=it}
+      val pkgs=when(selectedProfile){
+       "standard"->listOf("ca-certificates","curl","wget","iproute2","iputils-ping","dnsutils","procps","unzip","zip","less","file")
+       "extended"->listOf("ca-certificates","curl","wget","iproute2","iputils-ping","dnsutils","procps","unzip","zip","less","file","psmisc","lsof","tree","rsync","strace")
+       else->listOf("ca-certificates","curl","wget","iproute2","iputils-ping")
+      }
+      output="Установка базовых пакетов…";linux.installPackages(pkgs);installed=true;showExtras=true
+     }catch(e:Exception){output="Ошибка установки: ${e.message?: "неизвестная ошибка"}"}
+     finally{busy=false}
     }
+   },modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=p.gold,contentColor=Color(0xFF17130A))){
+    Text(if(busy)"Установка…" else "Установить Linux")
+   }
+   if(!linux.engineAvailable())Text("PRoot engine отсутствует в APK. Требуется arm64 native build.",color=p.error)
+  }else{
+   Text("Терминал команд",color=p.text,style=MaterialTheme.typography.titleLarge)
+   OutlinedTextField(value=command,onValueChange={command=it},modifier=Modifier.fillMaxWidth(),label={Text("Команда Debian")},minLines=2,shape=RoundedCornerShape(14.dp))
+   Button(enabled=!busy&&command.isNotBlank(),onClick={
+    scope.launch{busy=true;try{output=linux.run(command)}catch(e:Exception){output="Ошибка: ${e.message}"}finally{busy=false}}
+   },modifier=Modifier.fillMaxWidth().height(50.dp)){Text(if(busy)"Выполняется…" else "Выполнить")}
+  }
+  MatteCard{
+   Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+    Text("ВЫВОД ТЕРМИНАЛА",color=p.gold,style=MaterialTheme.typography.labelSmall)
+    Text(output,color=p.text,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
+   }
+  }
+  Text("Это Debian userspace поверх ядра Android, а не отдельная виртуальная машина с собственным ядром.",color=p.muted,style=MaterialTheme.typography.labelSmall)
+ }
 }

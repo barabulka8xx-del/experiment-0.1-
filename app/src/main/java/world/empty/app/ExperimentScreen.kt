@@ -1,9 +1,17 @@
 package world.empty.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +31,47 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONArray
 import java.util.Calendar
 import kotlin.coroutines.resume
+
+@Composable
+internal fun rememberLocationAwareWebChromeClient(): WebChromeClient {
+    val context = LocalContext.current
+    var pendingOrigin by remember { mutableStateOf<String?>(null) }
+    var pendingCallback by remember { mutableStateOf<GeolocationPermissions.Callback?>(null) }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        pendingCallback?.invoke(pendingOrigin.orEmpty(), granted, false)
+        pendingCallback = null
+        pendingOrigin = null
+    }
+    return remember(context) {
+        object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String,
+                callback: GeolocationPermissions.Callback
+            ) {
+                val fineGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                val coarseGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                if (fineGranted || coarseGranted) {
+                    callback.invoke(origin, true, false)
+                } else {
+                    pendingOrigin = origin
+                    pendingCallback = callback
+                    locationLauncher.launch(arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
@@ -35,6 +85,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     val modelInputLimit = modelPrefs.getLong("input_limit", 0L)
     val modelOutputLimit = modelPrefs.getLong("output_limit", 0L)
     var resource by remember { mutableStateOf(meter.snapshot()) }
+    val animatedCharge by animateFloatAsState(targetValue = resource.chargePercent.coerceIn(0, 100) / 100f, animationSpec = tween(650), label = "agent-virtual-charge")
     var running by remember { mutableStateOf(false) }
     var pageLoaded by remember { mutableStateOf(false) }
     var currentUrl by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
@@ -42,6 +93,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     var status by remember { mutableStateOf("Ноутбук в подвале включён. ИИ ожидает запуска.") }
     var sleepUntil by remember { mutableStateOf(prefs.getLong("sleep_until", 0L)) }
 
+    val locationAwareChromeClient = rememberLocationAwareWebChromeClient()
     val webView = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -49,7 +101,8 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
-            webChromeClient = WebChromeClient()
+            settings.setGeolocationEnabled(true)
+            webChromeClient = locationAwareChromeClient
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     currentUrl = url
@@ -240,44 +293,58 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(EmptyWorldPalette.background).statusBarsPadding().navigationBarsPadding().imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack) { Text("Назад") }
-            Text("КОМПЬЮТЕР ИИ · V0.58", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelMedium)
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            TextButton(onClick=onBack){Text("← Назад",color=EmptyWorldPalette.muted)}
+            Spacer(Modifier.weight(1f))
+            Text("КОМПЬЮТЕР ИИ · 0.6",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.labelMedium)
         }
-        Text("Ноутбук в подвале · солнечные панели · один ИИ", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Виртуальный заряд на сегодня")
-                    Text("${resource.chargePercent}%")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text("Исследовательский цикл",color=EmptyWorldPalette.text,style=MaterialTheme.typography.headlineMedium)
+            Text("Ноутбук в подвале · автономный агент · публичный интернет",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
+            MatteCard{
+                Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        Column { Text("ВИРТУАЛЬНАЯ ЭНЕРГИЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.chargePercent}%",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.headlineLarge,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace) }
+                        Column(horizontalAlignment=Alignment.End){Text("СЕГОДНЯ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall);Text("${resource.dailyInputTokens+resource.dailyOutputTokens} / ${resource.budgetTokens}",color=EmptyWorldPalette.text,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)}
+                    }
+                    LinearProgressIndicator(progress={animatedCharge},modifier=Modifier.fillMaxWidth(),color=EmptyWorldPalette.gold,trackColor=EmptyWorldPalette.border)
+                    Text("Всего токенов за эксперимент: ${resource.inputTokens+resource.outputTokens}",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
+                    Text("Шаги: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.bodySmall)
+                    HorizontalDivider(color=EmptyWorldPalette.border)
+                    Text("Модель: $modelName",color=EmptyWorldPalette.text,style=MaterialTheme.typography.titleSmall)
+                    Text("$modelId · контекст $modelInputLimit · ответ до $modelOutputLimit токенов",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
+                    Text("Квоты Google RPM/TPM/RPD не раскрываются этим API. Локальный ограничитель не является квотой провайдера.",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
                 }
-                LinearProgressIndicator(progress = { resource.chargePercent / 100f }, modifier = Modifier.fillMaxWidth())
-                Text("Токены сегодня: ${resource.dailyInputTokens + resource.dailyOutputTokens} / ${resource.budgetTokens}")
-                Text("Всего за эксперимент: ${resource.inputTokens + resource.outputTokens}")
-                Text("Шаги сегодня: ${resource.stepsToday} · запросы за минуту: ${resource.requestsLastMinute}/8")
-                Text("Модель: $modelName ($modelId)")
-                Text("Контекст модели: $modelInputLimit · максимум ответа: $modelOutputLimit токенов")
-                Text("Квоты Google RPM / TPM / RPD: не раскрыты API; локальный темп регулируется отдельно.", style = MaterialTheme.typography.labelSmall)
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("ИИ самостоятельно исследует публичные страницы, сравнивает источники и сохраняет приватные заметки.")
-        Spacer(Modifier.height(8.dp))
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) { AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().height(170.dp).padding(8.dp)) }
-        Spacer(Modifier.height(8.dp))
-        Text(status, style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { prefs.edit().putBoolean("auto_resume", true).apply(); running = true },
-                enabled = !running && !apiKey.isNullOrBlank() && sleepUntil == 0L) { Text("Запустить / продолжить") }
-            OutlinedButton(onClick = { prefs.edit().putBoolean("auto_resume", false).apply(); running = false },
-                enabled = running) { Text("Остановить") }
-        }
-        if (apiKey.isNullOrBlank()) Text("Нет API-ключа Gemini.", color = MaterialTheme.colorScheme.error)
-        Text("Журнал действий ИИ", style = MaterialTheme.typography.titleMedium)
-        Card(Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = EmptyWorldPalette.surface), border = BorderStroke(1.dp, EmptyWorldPalette.border)) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) { Text(log.ifBlank { "Пока записей нет." }, color = EmptyWorldPalette.muted, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+            MatteCard{
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        Text("Браузер виртуального ПК",color=EmptyWorldPalette.text,style=MaterialTheme.typography.titleMedium)
+                        Text(if(pageLoaded)"ОТКРЫТ" else "ЗАГРУЗКА",color=EmptyWorldPalette.gold,style=MaterialTheme.typography.labelSmall)
+                    }
+                    AndroidView(factory={webView},modifier=Modifier.fillMaxWidth().height(210.dp))
+                    Text(currentUrl,color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall,maxLines=2)
+                }
+            }
+            MatteCard{
+                Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
+                    Text("СОСТОЯНИЕ АГЕНТА",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
+                    Text(status,color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                        Button(onClick={prefs.edit().putBoolean("auto_resume",true).apply();running=true},enabled=!running&&!apiKey.isNullOrBlank()&&sleepUntil==0L,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=EmptyWorldPalette.gold,contentColor=Color(0xFF17130A))){Text(if(running)"Работает" else "Запустить")}
+                        OutlinedButton(onClick={prefs.edit().putBoolean("auto_resume",false).apply();running=false},enabled=running,modifier=Modifier.weight(1f)){Text("Остановить")}
+                    }
+                    if(apiKey.isNullOrBlank())Text("API-ключ не подключён. Добавь его в настройках эксперимента.",color=EmptyWorldPalette.error,style=MaterialTheme.typography.bodySmall)
+                }
+            }
+            MatteCard{
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("ЖУРНАЛ ДЕЙСТВИЙ",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
+                    Text(log.ifBlank{"Пока нет записей. После запуска здесь появятся реальные наблюдения, переходы и решения агента."},color=EmptyWorldPalette.text,style=MaterialTheme.typography.bodySmall,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
         }
     }
 }

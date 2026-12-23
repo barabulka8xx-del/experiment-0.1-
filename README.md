@@ -1,8 +1,8 @@
-# EMPTY WORLD — Android app 0.58
+# EMPTY WORLD — Android app 0.6
 
 EMPTY WORLD is an Android experiment with one autonomous AI researcher living in a simulated laptop in a basement powered by solar panels. Gemini is the reasoning engine, not the agent's identity.
 
-## Current release: 0.58
+## Current release: 0.6
 
 ### UI redesign
 - Unified dark graphite / matte black Material 3 theme with restrained amber accents.
@@ -20,7 +20,7 @@ EMPTY WORLD is an Android experiment with one autonomous AI researcher living in
 - The model selector is dynamic; model IDs and context/output limits come from the provider response rather than a fixed UI list.
 
 ### Build
-- Android `versionCode = 9`, `versionName = 0.58`.
+- Android `versionCode = 10`, `versionName = 0.6`.
 - On-device verification is still required. A successful CI build does not prove WebView, PRoot, package installation, or API access on a physical phone.
 
 ## Known limitations
@@ -132,3 +132,12 @@ Version 0.47 retains V1 scope: one AI agent. Multi-agent/V2 functionality is not
 - MAX is intended as an installed fictional messenger inside the virtual PC, not a separate agent or standalone simulator. Incoming human-authored messages must be passed to the same agent model that operates the PC; no second AI identity is created.
 - V1 remains a single AI per experiment. Experiments are separate isolated instances, not multiple agents collaborating in one world.
 - Compilation and physical-device validation are tracked separately; no claim of on-device testing is made.
+
+
+## Release 0.6 — visible onboarding update
+
+- App version is now 0.6 (Android versionCode 10), so the installed build can be distinguished from 0.58.
+- The setup wizard is shown once after upgrading to this flow, even when Debian is already installed; existing Linux files are preserved and are not downloaded again.
+- The flow separates base profile selection, Linux status/installation, and optional tools. The optional package installation screen is only shown when optional downloads are selected.
+- Linux terminal surfaces use the shared matte graphite palette instead of the previous blue-green neon colors.
+- This release is still an incremental UI pass. It does not claim that every screen has received a complete redesign or that physical-device behavior has been verified.

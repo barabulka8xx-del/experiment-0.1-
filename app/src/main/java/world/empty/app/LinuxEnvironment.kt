@@ -39,7 +39,7 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
                 connectTimeout = 20000
                 readTimeout = 120000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "EMPTY-WORLD/0.58")
+                setRequestProperty("User-Agent", "EMPTY-WORLD/0.6")
             }
             try {
                 connection.connect()
