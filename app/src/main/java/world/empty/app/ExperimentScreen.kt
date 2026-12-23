@@ -314,7 +314,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
                     Text("Квоты Google RPM/TPM/RPD не раскрываются этим API. Локальный ограничитель не является квотой провайдера.",color=EmptyWorldPalette.muted,style=MaterialTheme.typography.labelSmall)
                 }
             }
-            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=EmptyWorldPalette.surface),border=BorderStroke(1.dp,EmptyWorldPalette.border)){
+            MatteCard{
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                         Text("Браузер виртуального ПК",color=EmptyWorldPalette.text,style=MaterialTheme.typography.titleMedium)
