@@ -146,7 +146,8 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     suspend fun run(command: String): String = withContext(Dispatchers.IO) {
         require(isInstalled()) { "Сначала установите Debian." }
         require(command.isNotBlank()) { "Введите команду." }
-        val outputFile = File(context.cacheDir, "linux-command-${System.nanoTime()}.log")
+        val outputDir = File(context.filesDir, "empty-world/tmp").apply { mkdirs() }
+        val outputFile = File(outputDir, "linux-command-${System.nanoTime()}.log")
         val process = ProcessBuilder(
             proot.absolutePath,
             "--link2symlink", "-0", "-r", root.absolutePath,
@@ -181,6 +182,16 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             val state = Regex("(?m)^Status: (.+)$").find(stanza)?.groupValues?.get(1)
             if (name != null && state?.endsWith(" installed") == true) name else null
         }.toSet()
+    }
+
+    suspend fun previewInstallPackages(packages: List<String>): String {
+        require(isInstalled()) { "Сначала установите базовую Debian-среду." }
+        val allowed = setOf("python3", "python3-pip", "git", "nano", "vim", "build-essential", "nodejs", "npm", "htop", "unzip", "zip", "procps", "less", "file", "iproute2", "iputils-ping", "dnsutils", "curl", "wget", "ca-certificates", "psmisc", "lsof", "tree", "rsync", "strace")
+        require(packages.isNotEmpty() && packages.all { it in allowed }) { "В каталоге есть неизвестный пакет." }
+        val names = packages.distinct().joinToString(" ")
+        val result = run("apt-get update && apt-get -s install --no-install-recommends $names")
+        check(result.endsWith("[exit code: 0]")) { "APT dry-run не выполнен: $result" }
+        return result
     }
 
     suspend fun installPackages(packages: List<String>): String {
@@ -235,6 +246,7 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             appendLine("Свободное место раздела приложения: ${free / (1024 * 1024)} МБ")
             appendLine("Сеть: ${if (online) "подключена" else "нет активного подключения"}")
             appendLine("Фактический размер Debian: ${storageBytes() / (1024 * 1024)} МБ")
+            appendLine("Квота EMPTY WORLD: 35 ГБ; временные файлы команд находятся в empty-world/tmp.")
             appendLine(if (installed && arch.contains("arm64") && online) "Базовая проверка готовности пройдена." else "Нужно исправить: проверьте Linux, ARM64 и подключение к сети.")
             appendLine("Linux userspace работает поверх ядра Android через PRoot; отдельного ядра VM нет.")
         }
