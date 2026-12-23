@@ -41,16 +41,16 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val EwBg = Color(0xFF0A0C0F)
-private val EwCard = Color(0xFF12161C)
-private val EwSelected = Color(0xFF171D26)
-private val EwAmber = Color(0xFFE3B341)
-private val EwBorder = Color(0xFF222832)
-private val EwText = Color(0xFFF0F4F8)
-private val EwMuted = Color(0xFF8B949E)
-private val EwWarn = Color(0xFFD29922)
-private val EwOk = Color(0xFF3FB950)
-private val EwError = Color(0xFFF85149)
+private val EwBg = Color(0xFF050505)
+private val EwCard = Color(0xFF141414)
+private val EwSelected = Color(0xFF211D15)
+private val EwAmber = Color(0xFFC6A45A)
+private val EwBorder = Color(0xFF2A2A2A)
+private val EwText = Color(0xFFF4F1EA)
+private val EwMuted = Color(0xFF96928A)
+private val EwWarn = Color(0xFFD1A85B)
+private val EwOk = Color(0xFF7EAA87)
+private val EwError = Color(0xFFD47770)
 
 private enum class MainTab { EXPERIMENT, SETTINGS }
 private enum class ExperimentView { PC, CHAT, MAX, JOURNAL }
