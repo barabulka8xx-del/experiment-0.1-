@@ -247,7 +247,9 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
             appendLine("Сеть: ${if (online) "подключена" else "нет активного подключения"}")
             appendLine("Фактический размер Debian: ${storageBytes() / (1024 * 1024)} МБ")
             appendLine("Квота EMPTY WORLD: 35 ГБ; временные файлы команд находятся в empty-world/tmp.")
-            appendLine(if (installed && arch.contains("arm64") && online) "Базовая проверка готовности пройдена." else "Нужно исправить: проверьте Linux, ARM64 и подключение к сети.")
+            appendLine("Установленные дополнительные пакеты: " + installedPackages().sorted().joinToString(", ").ifBlank { "нет" })
+            appendLine("Квота EMPTY WORLD: занято " + (quota.limitBytes() - quota.remainingBytes()) / (1024 * 1024) + " МБ из 35 ГБ; доступно в квоте " + quota.remainingBytes() / (1024 * 1024) + " МБ")
+            appendLine(if (installed && arch.contains("arm64") && online && engineAvailable()) "Можно запускать эксперимент" else "Нужно исправить: проверьте Linux, PRoot engine, ARM64 и подключение к сети.")
             appendLine("Linux userspace работает поверх ядра Android через PRoot; отдельного ядра VM нет.")
         }
     }
