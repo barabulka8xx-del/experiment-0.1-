@@ -185,10 +185,14 @@ class MainActivity : ComponentActivity() {
                                     scope.launch {
                                         try {
                                             linux.install { msg ->
-                                                store.change { old -> old.copy(installProgress = msg,
-                                                    installPercent = Regex("(\\d+)%").find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: old.installPercent) }
+                                                val measured = Regex("(\\d+)%").find(msg)?.groupValues?.get(1)?.toIntOrNull()
+                                                store.change { old -> old.copy(
+                                                    installProgress = msg,
+                                                    installPercent = measured ?: if (msg.contains("распаков", true) || msg.contains("провер", true)) 0 else old.installPercent
+                                                ) }
                                             }
                                             val pkgs = basePackages(state.profile)
+                                            store.change { it.copy(installPercent = 0, installProgress = "APT: установка базовых пакетов…") }
                                             withContext(Dispatchers.IO) { linux.installPackages(pkgs) }
                                             store.change { it.copy(installBusy = false, setupStep = 2, installProgress = "Базовый комплект установлен.") }
                                         } catch (e: Exception) {
