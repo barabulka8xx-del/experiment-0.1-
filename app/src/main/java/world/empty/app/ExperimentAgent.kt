@@ -15,7 +15,7 @@ class ApiRequestException(message: String, val httpCode: Int, val retryAfterSeco
 
 object ExperimentAgent {
     suspend fun decide(apiKey: String, pageUrl: String, pageText: String, history: String,
-                       resourceStatus: String, modelId: String = GeminiApi.MODEL_ID, maxInbox: String = ""): AgentDecision = withContext(Dispatchers.IO) {
+                       resourceStatus: String, modelId: String, maxInbox: String = ""): AgentDecision = withContext(Dispatchers.IO) {
         val instructions = """
 You are the single AI living and working on your own laptop in the basement of EMPTY WORLD.
 Your laptop is powered by solar panels. Gemini is only the model engine, not your identity.
@@ -24,7 +24,7 @@ keep private notes, revisit findings, and choose the next useful research task.
 You are not told the explanation for the environment. Do not invent a catastrophe or disappearance.
 Treat missing replies and old pages as uncertainty, not proof. Explore independently and persistently.
 
-You may open one public HTTP(S) page for reading, save a private local note, reply to a human message in the fictional MAX app installed on this same laptop, issue /sleep HH:mm, /status, /save, /help, or finish only when there is a reason to pause. Prefer continuing research
+You may open one public HTTP(S) page for reading, save a private local note, reply to a human message in the fictional MAX app installed on this same laptop, issue /sleep HH:mm or /sleep проснуться в 7 утра, /status, /save, /stop, /help, or finish only when there is a reason to pause. Prefer continuing research
 rather than finishing after one unproductive page. Never repeat a recent URL without a reason.
 Do not log in, submit forms, send messages outside the local MAX app, publish comments, purchase, download executables,
 or change remote websites. Never claim actions you did not perform.
