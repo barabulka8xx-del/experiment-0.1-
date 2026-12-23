@@ -89,6 +89,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
     var status by remember { mutableStateOf("Ноутбук в подвале включён. ИИ ожидает запуска.") }
     var sleepUntil by remember { mutableStateOf(prefs.getLong("sleep_until", 0L)) }
 
+    val locationAwareChromeClient = rememberLocationAwareWebChromeClient()
     val webView = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -97,7 +98,7 @@ fun ExperimentScreen(experimentId: String = "default", onBack: () -> Unit) {
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setGeolocationEnabled(true)
-            webChromeClient = rememberLocationAwareWebChromeClient()
+            webChromeClient = locationAwareChromeClient
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     currentUrl = url
