@@ -1,6 +1,7 @@
 package world.empty.app
 
 import android.content.Context
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,12 +73,21 @@ fun ExperimentHome(
     Text("EMPTY WORLD",color=p.gold,style=MaterialTheme.typography.titleLarge)
     Text("ЛАБОРАТОРИЯ · ОДИН ИИ · V1",color=p.muted,style=MaterialTheme.typography.labelSmall)
    }
-   Surface(color=p.surface,shape=RoundedCornerShape(30.dp),border=BorderStroke(1.dp,p.border)){
-    Text("0.6",Modifier.padding(horizontal=14.dp,vertical=8.dp),color=p.gold,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)
-   }
+   MattePill("0.6",highlighted=true)
   }
   HorizontalDivider(color=p.border)
-  Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=18.dp,vertical=20.dp)){
+  Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=18.dp,vertical=20.dp).animateContentSize()){
+   MatteCard(selected=true){
+    Row(verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      Text(if(activeTab)"ЛИЧНАЯ ЛАБОРАТОРИЯ" else "КОНТРОЛЬ СРЕДЫ",color=p.gold,style=MaterialTheme.typography.labelSmall)
+      Text(if(activeTab)"Создай собственный мир" else "Всё под контролем",color=p.text,style=MaterialTheme.typography.titleLarge)
+      Text(if(activeTab)"Изолированный Linux-компьютер, один ИИ и его собственная история." else "Безопасность ключей, отдельные среды и локальные данные.",color=p.muted,style=MaterialTheme.typography.bodySmall)
+     }
+     Surface(color=p.elevated,shape=RoundedCornerShape(18.dp)){Icon(Icons.Outlined.Science,null,tint=p.gold,modifier=Modifier.padding(14.dp).size(30.dp))}
+    }
+   }
+   Spacer(Modifier.height(16.dp))
    Text(if(activeTab)"Эксперименты" else "Параметры приложения",color=p.text,style=MaterialTheme.typography.headlineMedium)
    Text(if(activeTab)"Каждая среда — отдельный компьютер, память и API-доступ одного ИИ." else "Безопасность, изоляция и устройство виртуального мира.",color=p.muted,style=MaterialTheme.typography.bodyMedium)
    Spacer(Modifier.height(20.dp))
@@ -126,11 +136,8 @@ fun ExperimentHome(
      HomeInfoCard("Хранилище","Лимит EMPTY WORLD — 35 ГБ внутри памяти приложения, а не дополнительное место на телефоне.")
     }
    }
-   if(message.isNotBlank()){
-    Spacer(Modifier.height(10.dp))
-    Surface(color=p.elevated,shape=RoundedCornerShape(14.dp),border=BorderStroke(1.dp,p.border)){
-     Text(message,Modifier.padding(14.dp),color=p.warning,style=MaterialTheme.typography.bodySmall)
-    }
+   androidx.compose.animation.AnimatedVisibility(visible=message.isNotBlank(),enter=androidx.compose.animation.fadeIn()+androidx.compose.animation.expandVertically(),exit=androidx.compose.animation.fadeOut()+androidx.compose.animation.shrinkVertically()){
+    MatteCard{Text(message,color=p.warning,style=MaterialTheme.typography.bodySmall)}
    }
   }
   NavigationBar(containerColor=p.surface,contentColor=p.text,tonalElevation=0.dp){
@@ -168,7 +175,7 @@ private fun CreateExperimentDialog(busy:Boolean,serverMessage:String,onDismiss:(
  val p=EmptyWorldPalette
  Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
   Surface(Modifier.fillMaxWidth().padding(horizontal=14.dp).widthIn(max=520.dp).heightIn(max=780.dp).imePadding(),
-   color=p.surface,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,p.border),shadowElevation=18.dp){
+   color=p.surface.copy(alpha=0.96f),shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,p.border),shadowElevation=24.dp){
    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
     Row(verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f)){Text("Новый эксперимент",color=p.text,style=MaterialTheme.typography.headlineSmall);Text("Создание изолированного компьютера ИИ",color=p.muted,style=MaterialTheme.typography.bodySmall)}
