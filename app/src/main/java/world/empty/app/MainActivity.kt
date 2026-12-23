@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 val baseReady = linux.isInstalled() && (prefs.contains("linux_profile") || prefs.getBoolean("setup_complete", false))
                 if (baseReady) {
                     val complete = prefs.getBoolean("setup_complete", false)
-                    val seenCurrentSetup = prefs.getInt("setup_flow_version", 0) >= 68
+                    val seenCurrentSetup = prefs.getInt("setup_flow_version", 0) >= 69
                     // Existing 0.6 installs get the three-screen setup once after upgrading.
                     // The already-installed Debian rootfs is reused; subsequent launches skip it.
                     store.change { it.copy(setupStep = if (!seenCurrentSetup) 0 else if (complete) 3 else 1) }
@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
                             onRefresh = { store.change { it.copy(readiness = linux.readinessReport()) } },
                             onStart = {
                                 prefs.edit().putBoolean("setup_complete", true).putBoolean("setup_materials_seen", true)
-                                    .putInt("setup_flow_version", 68)
+                                    .putInt("setup_flow_version", 69)
                                     .putString("linux_profile", prefs.getString("linux_profile", state.profile) ?: state.profile).apply()
                                 store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) }
                             },
