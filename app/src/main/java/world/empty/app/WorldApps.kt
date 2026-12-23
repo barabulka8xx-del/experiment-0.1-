@@ -80,7 +80,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = EmptyWorldPalette.gold, contentColor = Color(0xFF17130A))
+                    colors = ButtonDefaults.buttonColors(containerColor = EmptyWorldPalette.cyan, contentColor = Color(0xFF061316))
                 ) { Text(if (busy) "Выполняется…" else "Обновить индексы и пакеты") }
             }
         }
@@ -143,7 +143,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                                         output = "Ошибка установки: " + (e.message ?: "неизвестная ошибка")
                                     } finally { busy = false }
                                 }
-                            }, colors = ButtonDefaults.buttonColors(containerColor = EmptyWorldPalette.gold, contentColor = Color(0xFF17130A))) {
+                            }, colors = ButtonDefaults.buttonColors(containerColor = EmptyWorldPalette.cyan, contentColor = Color(0xFF061316))) {
                                 Text(if (previewPackage == pkg) "Подтвердить" else "Сначала расчёт")
                             }
                         }
@@ -158,7 +158,7 @@ fun ProfileScreen(onBack: () -> Unit) {
             border = BorderStroke(1.dp, EmptyWorldPalette.border)
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("РЕЗУЛЬТАТ APT", color = EmptyWorldPalette.gold, style = MaterialTheme.typography.labelSmall)
+                Text("РЕЗУЛЬТАТ APT", color = EmptyWorldPalette.muted, style = MaterialTheme.typography.labelSmall)
                 Text(output, color = EmptyWorldPalette.muted, style = MaterialTheme.typography.bodySmall,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Text("Для установки сначала выполняется APT dry-run по текущим репозиториям и зависимостям. Кнопка подтверждения становится доступна только после успешного расчёта.",
