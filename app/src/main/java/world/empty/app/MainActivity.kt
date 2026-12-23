@@ -189,13 +189,14 @@ class MainActivity : ComponentActivity() {
                                         }
                                         val pkgs = basePackages(state.profile)
                                         withContext(Dispatchers.IO) { linux.installPackages(pkgs) }
+                                        prefs.edit().putString("linux_profile", state.profile).apply()
                                         store.change { it.copy(installBusy = false, setupStep = 1, installProgress = "Базовый комплект установлен.") }
                                     } catch (e: Exception) {
                                         store.change { it.copy(installBusy = false, installProgress = "Ошибка: ${e.message ?: "неизвестно"}") }
                                     }
                                 }
                             },
-                            onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg) } },
+                            onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg, extraMessage = "") } },
                             onPreviewExtras = {
                                 val selected = state.extras.toList()
                                 if (selected.isNotEmpty()) scope.launch {
