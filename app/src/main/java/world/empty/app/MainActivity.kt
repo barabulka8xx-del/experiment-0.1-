@@ -344,13 +344,17 @@ private fun basePackages(profile: String): List<String> = when (profile) {
 
 private data class ExtraPackage(val id: String, val title: String, val description: String, val requirements: String)
 private val extraCatalog = listOf(
-    ExtraPackage("python3", "Python 3", "Язык Python для скриптов и автоматизации.", "Debian arm64; pip устанавливается отдельно."),
+    ExtraPackage("python3", "Python 3", "Язык Python для скриптов и автоматизации.", "Debian arm64."),
+    ExtraPackage("python3-pip", "pip", "Менеджер установки Python-пакетов.", "Устанавливается отдельно от Python 3."),
     ExtraPackage("git", "Git", "Версионирование исходного кода и работа с репозиториями.", "Нужен доступ к сети для удалённых репозиториев."),
     ExtraPackage("nano", "Nano и Vim", "Текстовые редакторы в терминале.", "Устанавливаются как отдельные пакеты nano и vim."),
     ExtraPackage("build-essential", "Компиляторы C/C++", "GCC, G++, make и базовые инструменты сборки.", "Необходим дополнительный запас диска и RAM."),
-    ExtraPackage("nodejs", "Node.js и npm", "Среда JavaScript и менеджер пакетов.", "Версия зависит от репозитория Debian."),
-    ExtraPackage("dnsutils", "Сеть и диагностика", "DNS-утилиты, ping, маршруты и диагностика.", "Часть базовых сетевых пакетов уже входит в профиль."),
-    ExtraPackage("htop", "Дополнительные системные утилиты", "Монитор процессов, архиваторы и файловые инструменты.", "Устанавливается из официального Debian APT.")
+    ExtraPackage("nodejs", "Node.js", "Среда выполнения JavaScript.", "Версия зависит от репозитория Debian."),
+    ExtraPackage("npm", "npm", "Менеджер пакетов Node.js.", "Версия зависит от репозитория Debian."),
+    ExtraPackage("htop", "htop", "Интерактивный монитор процессов.", "Устанавливается из официального Debian APT."),
+    ExtraPackage("unzip", "unzip", "Распаковка ZIP-архивов.", "Дополнительный пакет Debian."),
+    ExtraPackage("zip", "zip", "Создание ZIP-архивов.", "Дополнительный пакет Debian."),
+    ExtraPackage("dnsutils", "Сетевые утилиты", "DNS-диагностика и проверка сетевых записей.", "Часть сетевой основы уже входит в базовые комплекты.")
 )
 
 @Composable
@@ -795,7 +799,7 @@ private fun SettingsPanel(
             Text(state.apiMessage, color = if (state.apiMessage.contains("ошибка", true) || state.apiMessage.contains("не пройдена", true)) EwError else EwMuted, style = MaterialTheme.typography.bodySmall)
             Text("Ключ хранится зашифрованным ключом Android Keystore. Он используется транспортным слоем для API-запроса и не включается в текстовый контекст модели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
-        Text("LINUX · ДОПОЛНИТЕЛЬНЫЕ МАТЕРИАЛЫ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+        Text("Linux-инструменты и дополнительные материалы", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text(if (linuxInstalled) "Debian arm64 установлен" else "Linux не установлен", color = if (linuxInstalled) EwOk else EwError)
             Text("Установка, обновление и безопасное удаление пакетов из Debian APT.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
