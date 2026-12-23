@@ -124,7 +124,10 @@ class MainActivity : ComponentActivity() {
                 val baseReady = linux.isInstalled() && (prefs.contains("linux_profile") || prefs.getBoolean("setup_complete", false))
                 if (baseReady) {
                     val complete = prefs.getBoolean("setup_complete", false)
-                    store.change { it.copy(setupStep = if (complete) 3 else 1) }
+                    val seenCurrentSetup = prefs.getInt("setup_flow_version", 0) >= 68
+                    // Existing 0.6 installs get the three-screen setup once after upgrading.
+                    // The already-installed Debian rootfs is reused; subsequent launches skip it.
+                    store.change { it.copy(setupStep = if (!seenCurrentSetup) 0 else if (complete) 3 else 1) }
                 }
             }
 
@@ -152,7 +155,8 @@ class MainActivity : ComponentActivity() {
                                 val selectedPrefs = context.getSharedPreferences("empty_world_experiment_${item.id}", 0)
                                 val complete = selectedPrefs.getBoolean("setup_complete", false)
                                 val baseReady = selectedLinux.isInstalled() && (selectedPrefs.contains("linux_profile") || complete)
-                                store.change { it.copy(setupStep = if (baseReady) { if (complete) 3 else 1 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
+                                val seenCurrentSetup = selectedPrefs.getInt("setup_flow_version", 0) >= 68
+                                store.change { it.copy(setupStep = if (!seenCurrentSetup) 0 else if (baseReady) { if (complete) 3 else 1 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
                                 scope.launch {
@@ -239,6 +243,7 @@ class MainActivity : ComponentActivity() {
                             onRefresh = { store.change { it.copy(readiness = linux.readinessReport()) } },
                             onStart = {
                                 prefs.edit().putBoolean("setup_complete", true).putBoolean("setup_materials_seen", true)
+                                    .putInt("setup_flow_version", 68)
                                     .putString("linux_profile", state.profile).apply()
                                 store.change { it.copy(setupStep = 3, tab = MainTab.EXPERIMENT) }
                             },
@@ -384,11 +389,11 @@ private fun SetupWizard(
     onStart: () -> Unit, onRetry: () -> Unit, linuxInstalled: Boolean
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
-        Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
+        Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = Color(0xFF00E5FF))
         Text("${state.setupStep + 1} / 3", color = Color(0xFF00E5FF), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(3) { index -> Box(Modifier.weight(1f).height(3.dp).background(if (index <= state.setupStep) EwAmber else EwBorder, RoundedCornerShape(4.dp))) }
+            repeat(3) { index -> Box(Modifier.weight(1f).height(3.dp).background(if (index <= state.setupStep) Color(0xFF00E5FF) else EwBorder, RoundedCornerShape(4.dp))) }
         }
         Spacer(Modifier.height(20.dp))
         when (state.setupStep) {
@@ -502,10 +507,10 @@ private fun MainShell(
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("EMPTY WORLD", color = EwAmber, style = MaterialTheme.typography.titleMedium)
-                Text(if (state.tab == MainTab.EXPERIMENT) "V0.68 · ОДИН ИИ" else "СИСТЕМА И КОНФИГУРАЦИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                Text("EMPTY WORLD", color = Color(0xFF00E5FF), style = MaterialTheme.typography.titleMedium)
+                Text(if (state.tab == MainTab.EXPERIMENT) "V0.69 · ОДИН ИИ" else "ЦЕНТР УПРАВЛЕНИЯ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
             }
-            if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = EwAmber) }
+            if (state.tab == MainTab.EXPERIMENT) TextButton(onClick = onLaunchAgent) { Text("Цикл ИИ", color = Color(0xFF00E5FF)) }
             Text("●  ${if (linuxInstalled) "LINUX READY" else "LINUX OFF"}", color = if (linuxInstalled) EwOk else EwError, style = MaterialTheme.typography.labelSmall)
         }
         HorizontalDivider(color = EwBorder)
@@ -542,8 +547,8 @@ private fun MainShell(
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00E5FF), selectedTextColor = Color(0xFF00E5FF),
                     indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
             NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
-                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) }, label = { Text("Настройки") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
+                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) }, label = { Text("Меню") },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00E5FF), selectedTextColor = Color(0xFF00E5FF),
                     indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
         }
     }
@@ -632,7 +637,7 @@ private fun PcObserver(experimentId: String) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("НОУТБУК АГЕНТА · НАБЛЮДЕНИЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            Text("Только просмотр", color = EwAmber, style = MaterialTheme.typography.labelSmall)
+            Text("Только просмотр", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         }
         CardBox(Modifier.weight(1f).fillMaxWidth()) {
             Text("ЭКРАН МОНИТОРА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
@@ -688,7 +693,7 @@ private fun ChatPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Stri
 @Composable
 private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (String) -> Unit, onSend: () -> Unit) {
     Column(Modifier.fillMaxSize().imePadding()) {
-        Text("MAX · СИМУЛЯЦИЯ", color = EwAmber, style = MaterialTheme.typography.labelLarge)
+        Text("MAX · СИМУЛЯЦИЯ", color = Color(0xFF00E5FF), style = MaterialTheme.typography.labelLarge)
         Text("Приложение MAX установлено на компьютере ИИ. Сообщения видит та же модель, которая управляет компьютером.", color = EwMuted, style = MaterialTheme.typography.bodySmall)
         Text("Все аккаунты и сообщения вымышлены. Локальная симуляция.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -716,7 +721,7 @@ private fun MaxPanel(state: UiState, onDraft: (String) -> Unit, onSender: (Strin
             item { Text("ЛЕНТА MAX · ДЕМО-ДАННЫЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall) }
             items(fictionalFeed) { post ->
                 CardBox {
-                    Text(post.first, color = EwAmber, style = MaterialTheme.typography.labelMedium)
+                    Text(post.first, color = Color(0xFF00E5FF), style = MaterialTheme.typography.labelMedium)
                     Text(post.second)
                     Text("Локальная запись · не опубликовано", color = EwMuted, style = MaterialTheme.typography.labelSmall)
                 }
@@ -763,7 +768,7 @@ private fun SettingsPanel(
     var modelLookupBusy by remember { mutableStateOf(false) }
     var modelLookupMessage by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Настройки", style = MaterialTheme.typography.headlineSmall)
+        Text("Меню EMPTY WORLD", style = MaterialTheme.typography.headlineSmall)
         Text("ПРОВАЙДЕР ИИ · GOOGLE AI STUDIO", color = EwMuted, style = MaterialTheme.typography.labelSmall)
         CardBox {
             Text("Провайдер")
