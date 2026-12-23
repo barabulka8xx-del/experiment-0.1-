@@ -17,6 +17,7 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
     private val safeExperimentId = experimentId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
     private val root = File(context.filesDir, "empty-world/experiments/$safeExperimentId/linux/debian")
     private val marker = File(root, ".empty-world-installed")
+    private val prefs = context.getSharedPreferences("empty_world_experiment_$safeExperimentId", Context.MODE_PRIVATE)
     private val proot = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
     private val loader = File(context.applicationInfo.nativeLibraryDir, "libproot-loader.so")
     private val quota = StorageBudget(File(context.filesDir, "empty-world"), listOf(context.cacheDir))
@@ -239,9 +240,12 @@ class LinuxEnvironment(private val context: Context, experimentId: String = "def
         val free = context.filesDir.usableSpace
         val installed = isInstalled()
         val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        val online = network.activeNetwork != null
+        val capabilities = network.getNetworkCapabilities(network.activeNetwork)
+        val online = capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         return buildString {
             appendLine("Linux: ${if (installed) "установлена" else "не установлена"}")
+            appendLine("Выбранный базовый комплект: ${prefs.getString("linux_profile", "не записан")}");
             appendLine("Архитектура устройства: $arch")
             appendLine("Доступная RAM: ${info.availMem / (1024 * 1024)} МБ")
             appendLine("Свободное место раздела приложения: ${free / (1024 * 1024)} МБ")
