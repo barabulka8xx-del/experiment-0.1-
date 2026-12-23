@@ -76,7 +76,7 @@ private data class UiState(
     val extraBusy: Boolean = false,
     val extraMessage: String = "",
     val readiness: String = "",
-    val selectedModel: String = GeminiApi.MODEL_ID
+    val selectedModel: String = ""
 )
 
 private class UiStateStore {
