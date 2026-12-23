@@ -120,15 +120,33 @@ object GeminiApi {
         require(apiKey.isNotBlank()) { "Сначала сохраните API-ключ." }
         val normalizedId = modelId.trim().removePrefix("models/")
         require(normalizedId.isNotBlank()) { "Не выбрана модель Gemini." }
-        val contents = JSONArray()
-        history.takeLast(24).forEach { line ->
+        // Gemini requires a user turn first and rejects adjacent turns with the same role.
+        // Local system/error rows are UI diagnostics, not conversation turns for the model.
+        val turns = mutableListOf<Pair<String, String>>()
+        history.takeLast(40).forEach { line ->
             val split = line.indexOf(" · ")
-            val sender = if (split >= 0) line.substring(0, split) else "Человек"
-            val message = if (split >= 0) line.substring(split + 3) else line
-            if (message.isNotBlank()) {
-                val role = if (sender == "Человек") "user" else "model"
-                contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", message))))
+            val sender = if (split >= 0) line.substring(0, split).trim() else "Человек"
+            val message = if (split >= 0) line.substring(split + 3).trim() else line.trim()
+            if (message.isBlank()) return@forEach
+            val role = when (sender) {
+                "Человек" -> "user"
+                "ИИ", "Модель" -> "model"
+                else -> null
+            } ?: return@forEach
+            if (turns.isNotEmpty() && turns.last().first == role) {
+                turns[turns.lastIndex] = role to (turns.last().second + "\\n" + message)
+            } else {
+                turns += role to message
             }
+        }
+        while (turns.firstOrNull()?.first == "model") turns.removeAt(0)
+        require(turns.isNotEmpty() && turns.last().first == "user") {
+            "Для запроса Gemini нужно новое сообщение человека."
+        }
+        val contents = JSONArray()
+        turns.forEach { (role, message) ->
+            contents.put(JSONObject().put("role", role)
+                .put("parts", JSONArray().put(JSONObject().put("text", message))))
         }
         val body = JSONObject().put("contents", contents)
             .put("generationConfig", JSONObject().put("maxOutputTokens", 1024))
