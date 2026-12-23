@@ -81,11 +81,11 @@ fun ExperimentHome(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("EMPTY WORLD", color = palette.gold, style = MaterialTheme.typography.titleMedium)
+                Text("EMPTY WORLD", color = palette.cyan, style = MaterialTheme.typography.titleMedium)
                 Text("ЛАБОРАТОРИЯ ОДНОГО ИИ", color = palette.muted, style = MaterialTheme.typography.labelSmall)
             }
             Surface(color = palette.elevated, shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.border)) {
-                Text("V0.68", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = palette.gold, style = MaterialTheme.typography.labelSmall)
+                Text("V0.69", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = palette.cyan, style = MaterialTheme.typography.labelSmall)
             }
         }
         HorizontalDivider(color = palette.border)
@@ -102,7 +102,7 @@ fun ExperimentHome(
                     onClick = { showCreate = true },
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.gold, contentColor = Color(0xFF17130A))
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.cyan, contentColor = Color(0xFF061316))
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null)
                     Spacer(Modifier.width(9.dp))
@@ -112,7 +112,7 @@ fun ExperimentHome(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("ВАШИ ЭКСПЕРИМЕНТЫ", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.weight(1f))
-                    Text(experiments.size.toString().padStart(2, '0'), color = palette.gold, style = MaterialTheme.typography.labelMedium)
+                    Text(experiments.size.toString().padStart(2, '0'), color = palette.cyan, style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.height(10.dp))
                 if (experiments.isEmpty()) {
@@ -123,7 +123,7 @@ fun ExperimentHome(
                         border = BorderStroke(1.dp, palette.border)
                     ) {
                         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Outlined.Science, null, tint = palette.gold, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Outlined.Science, null, tint = palette.cyan, modifier = Modifier.size(30.dp))
                             Text("Пока нет экспериментов", color = palette.text, style = MaterialTheme.typography.titleMedium)
                             Text("Создай первый: укажи API-ключ и выбери модель из тех, которые реально доступны твоему проекту Google AI Studio.", color = palette.muted)
                         }
@@ -150,7 +150,7 @@ fun ExperimentHome(
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(item.name, color = palette.text, style = MaterialTheme.typography.titleMedium)
                                         Text(item.modelId, color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                                        Text("ОТКРЫТЬ СРЕДУ  →", color = palette.gold, style = MaterialTheme.typography.labelSmall)
+                                        Text("ОТКРЫТЬ СРЕДУ  →", color = palette.cyan, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Text("›", color = palette.muted, style = MaterialTheme.typography.headlineMedium)
                                 }
@@ -185,7 +185,7 @@ fun ExperimentHome(
                 selected = !activeTab, onClick = onSettings,
                 icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
                 label = { Text("Настройки") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.gold, selectedTextColor = palette.gold,
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.cyan, selectedTextColor = palette.cyan,
                     indicatorColor = palette.elevated, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
             )
         }
