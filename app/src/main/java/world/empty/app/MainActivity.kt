@@ -496,7 +496,7 @@ private fun MainShell(
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     TelemetryPanel(experimentId)
                     Spacer(Modifier.height(12.dp))
-                    ScrollableTabRow(selectedTabIndex = state.experimentView.ordinal, containerColor = EwBg, contentColor = EwAmber, edgePadding = 0.dp) {
+                    ScrollableTabRow(selectedTabIndex = state.experimentView.ordinal, containerColor = EwBg, contentColor = Color(0xFF00E5FF), edgePadding = 0.dp) {
                         listOf("Экран ПК ИИ", "Чат", "MAX", "Журнал").forEachIndexed { i, title ->
                             Tab(selected = state.experimentView.ordinal == i, onClick = { onView(ExperimentView.values()[i]) }, text = { Text(title, maxLines = 1) })
                         }
@@ -521,7 +521,7 @@ private fun MainShell(
         NavigationBar(containerColor = EwCard, contentColor = EwText, tonalElevation = 8.dp) {
             NavigationBarItem(selected = state.tab == MainTab.EXPERIMENT, onClick = { onTab(MainTab.EXPERIMENT) },
                 icon = { Icon(Icons.Outlined.Science, contentDescription = null) }, label = { Text("Эксперименты") },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = EwAmber, selectedTextColor = EwAmber,
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00E5FF), selectedTextColor = Color(0xFF00E5FF),
                     indicatorColor = EwSelected, unselectedIconColor = EwMuted, unselectedTextColor = EwMuted))
             NavigationBarItem(selected = state.tab == MainTab.SETTINGS, onClick = { onTab(MainTab.SETTINGS) },
                 icon = { Icon(Icons.Outlined.Settings, contentDescription = null) }, label = { Text("Настройки") },
