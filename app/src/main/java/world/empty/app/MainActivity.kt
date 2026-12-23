@@ -429,7 +429,7 @@ private fun SetupWizard(
             }
             else -> {
                 Text("3 / 3 · Проверка характеристик и готовности", style = MaterialTheme.typography.headlineSmall)
-                val report = state.readiness.ifBlank { linux.readinessReport() }
+                val report = state.readiness.ifBlank { "Нужно исправить: обновите диагностику среды." }
                 val ready = report.contains("Можно запускать")
                 CardBox {
                     Text(if (ready) "● Можно запускать эксперимент" else "● Нужно исправить", color = if (ready) Color(0xFF00E5FF) else Color(0xFFFF4D5E), style = MaterialTheme.typography.titleMedium)
