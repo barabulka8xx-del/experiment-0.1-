@@ -26,7 +26,7 @@ The setup-complete flag prevents the onboarding gate from blocking later launche
 - Requests authenticate with the `x-goog-api-key` header. The key is never inserted into the agent prompt.
 - `ApiBroker` centralizes Gemini model discovery, validation, chat, and agent-generation HTTP requests. `ApiProvider` defines the provider boundary for future adapters; only Gemini is implemented in this release.
 - The app requests the live `GET /v1beta/models` catalogue, filters for `generateContent`, reads model context/output limits, and performs a real test generation before accepting the selected model. There is no fixed Gemini model ID fallback.
-- Actual agent-generation token usage is read from response `usageMetadata` when present.
+- Actual agent and ordinary-chat token usage is read from response `usageMetadata` when present and counted in the shared local resource meter.
 
 Google's public Gemini Developer API does not expose a universal account quota balance or guaranteed RPM/TPM/RPD limits to this app. Therefore:
 - 200,000 tokens/day is a local virtual resource budget, not a Google quota.
