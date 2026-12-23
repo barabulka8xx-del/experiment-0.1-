@@ -28,7 +28,7 @@ fun LinuxScreen(onBack:()->Unit){
  var showExtras by remember{mutableStateOf(false)}
  val p=EmptyWorldPalette
  if(showExtras){ProfileScreen(onBack={showExtras=false});return}
- Column(Modifier.fillMaxSize().background(p.background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
    TextButton(onClick=onBack){Text("← Назад",color=p.muted)}
    Spacer(Modifier.weight(1f))
@@ -36,8 +36,8 @@ fun LinuxScreen(onBack:()->Unit){
   }
   Text("Linux-среда",color=p.text,style=MaterialTheme.typography.headlineMedium)
   Text("Debian ARM64 · PRoot · процессор Android",color=p.muted,style=MaterialTheme.typography.bodySmall)
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=p.surface),border=androidx.compose.foundation.BorderStroke(1.dp,p.border)){
-   Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  MatteCard{
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text("СОСТОЯНИЕ ROOTFS",color=p.muted,style=MaterialTheme.typography.labelSmall)
     Text(if(installed)"DEBIAN УСТАНОВЛЕН" else "DEBIAN НЕ УСТАНОВЛЕН",color=if(installed)p.success else p.error,style=MaterialTheme.typography.titleLarge)
     Text("Фактический размер: ${"%.1f".format(linux.storageBytes()/1048576.0)} МБ",color=p.muted,fontFamily=FontFamily.Monospace)
@@ -79,8 +79,8 @@ fun LinuxScreen(onBack:()->Unit){
     scope.launch{busy=true;try{output=linux.run(command)}catch(e:Exception){output="Ошибка: ${e.message}"}finally{busy=false}}
    },modifier=Modifier.fillMaxWidth().height(50.dp)){Text(if(busy)"Выполняется…" else "Выполнить")}
   }
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=p.surface),border=androidx.compose.foundation.BorderStroke(1.dp,p.border)){
-   Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+  MatteCard{
+   Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
     Text("ВЫВОД ТЕРМИНАЛА",color=p.gold,style=MaterialTheme.typography.labelSmall)
     Text(output,color=p.text,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
    }
