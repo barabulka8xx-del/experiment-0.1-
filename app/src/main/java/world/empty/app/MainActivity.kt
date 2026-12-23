@@ -508,79 +508,70 @@ private fun TelemetryPanel(experimentId:String){
 }
 
 @Composable
-private fun PcObserver(experimentId: String) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("empty_world_experiment_$experimentId", 0) }
-    var url by remember { mutableStateOf(prefs.getString("current_url", "https://www.reddit.com/") ?: "https://www.reddit.com/") }
-    var pageTitle by remember { mutableStateOf("Публичная страница") }
-    var note by remember { mutableStateOf(prefs.getString("note:$url", "") ?: "") }
-    var currentApp by remember { mutableStateOf(prefs.getString("current_app", "browser") ?: "browser") }
-    var maxMessages by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(experimentId) {
-        while (true) {
-            currentApp = prefs.getString("current_app", "browser") ?: "browser"
-            maxMessages = try {
-                val arr = org.json.JSONArray(prefs.getString("max_messages", "[]"))
-                (0 until arr.length()).map { arr.optString(it) }
-            } catch (_: Exception) { emptyList() }
-            kotlinx.coroutines.delay(1500)
-        }
+private fun PcObserver(experimentId:String){
+ val context=LocalContext.current
+ val prefs=remember(experimentId){context.getSharedPreferences("empty_world_experiment_$experimentId",0)}
+ var url by remember{mutableStateOf(prefs.getString("current_url","https://www.reddit.com/")?:"https://www.reddit.com/")}
+ var pageTitle by remember{mutableStateOf("Публичная страница")}
+ var note by remember{mutableStateOf(prefs.getString("note:$url","")?:"")}
+ var currentApp by remember{mutableStateOf(prefs.getString("current_app","browser")?:"browser")}
+ var maxMessages by remember{mutableStateOf(emptyList<String>())}
+ LaunchedEffect(experimentId){
+  while(true){
+   currentApp=prefs.getString("current_app","browser")?:"browser"
+   maxMessages=try{val arr=org.json.JSONArray(prefs.getString("max_messages","[]"));(0 until arr.length()).map{arr.optString(it)}}catch(_:Exception){emptyList()}
+   kotlinx.coroutines.delay(1500)
+  }
+ }
+ val commands=prefs.getString("log","").orEmpty().lineSequence().filter{it.contains("КОМАНДА")||it.contains("/status")||it.contains("/save")||it.contains("/sleep")||it.contains("/help")}.toList().takeLast(4)
+ LaunchedEffect(url){note=prefs.getString("note:$url","")?:""}
+ val chrome=rememberLocationAwareWebChromeClient()
+ val webView=remember{
+  WebView(context).apply{
+   settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.allowFileAccess=false;settings.allowContentAccess=false;settings.setGeolocationEnabled(true)
+   webChromeClient=chrome
+   webViewClient=object:WebViewClient(){
+    override fun onPageFinished(view:WebView,address:String){url=address;pageTitle=view.title?:address;prefs.edit().putString("current_url",address).putString("current_app","browser").apply()}
+   }
+   loadUrl(url)
+  }
+ }
+ DisposableEffect(webView){onDispose{webView.stopLoading();webView.destroy()}}
+ Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("ВИРТУАЛЬНЫЙ КОМПЬЮТЕР",color=EwText,style=MaterialTheme.typography.titleMedium);Text("ЭКРАН НАБЛЮДЕНИЯ · ТОЛЬКО ПРОСМОТР",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
+   Surface(color=EwSelected,shape=RoundedCornerShape(30.dp)){Text(if(currentApp=="MAX")"MAX" else "BROWSER",Modifier.padding(horizontal=10.dp,vertical=6.dp),color=EwAmber,style=MaterialTheme.typography.labelSmall)}
+  }
+  CardBox(Modifier.weight(1f).fillMaxWidth()){
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+    Text("МОНИТОР",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+    Text("●  ONLINE",color=EwOk,style=MaterialTheme.typography.labelSmall)
+   }
+   if(currentApp=="MAX"){
+    Text("MAX · МЕССЕНДЖЕР",color=EwAmber,style=MaterialTheme.typography.titleMedium)
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     if(maxMessages.isEmpty())item{Text("Входящих сообщений пока нет.",color=EwMuted,style=MaterialTheme.typography.bodySmall)}
+     items(maxMessages){line->Surface(Modifier.fillMaxWidth(),color=EwSelected,shape=RoundedCornerShape(12.dp)){Text(line,Modifier.padding(11.dp),color=EwText,style=MaterialTheme.typography.bodySmall)}}
     }
-    val commands = prefs.getString("log", "").orEmpty().lineSequence()
-        .filter { it.contains("КОМАНДА") || it.contains("/status") || it.contains("/save") || it.contains("/sleep") || it.contains("/help") }
-        .toList().takeLast(4)
-    LaunchedEffect(url) { note = prefs.getString("note:$url", "") ?: "" }
-    val locationAwareChromeClient = rememberLocationAwareWebChromeClient()
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-            settings.allowFileAccess = false; settings.allowContentAccess = false
-            settings.setGeolocationEnabled(true)
-            webChromeClient = locationAwareChromeClient
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, address: String) {
-                    url = address; pageTitle = view.title ?: address
-                    prefs.edit().putString("current_url", address).putString("current_app", "browser").apply()
-                }
-            }
-            loadUrl(url)
-        }
+    Text("Входящие сообщения доступны той же модели, которая управляет компьютером.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+   }else{
+    Text(pageTitle,color=EwText,style=MaterialTheme.typography.titleSmall,maxLines=1)
+    Surface(Modifier.fillMaxWidth().weight(1f),color=Color(0xFF0D0D0D),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,EwBorder)){
+     AndroidView(factory={webView},modifier=Modifier.fillMaxSize().padding(3.dp))
     }
-    DisposableEffect(webView) { onDispose { webView.stopLoading(); webView.destroy() } }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("НОУТБУК АГЕНТА · НАБЛЮДЕНИЕ", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            Text("Только просмотр", color = EwAmber, style = MaterialTheme.typography.labelSmall)
-        }
-        CardBox(Modifier.weight(1f).fillMaxWidth()) {
-            Text("ЭКРАН МОНИТОРА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            if (currentApp == "MAX") {
-                Text("MAX · МЕССЕНДЖЕР", maxLines = 1, style = MaterialTheme.typography.titleSmall, color = EwAmber)
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(maxMessages) { line -> CardBox { Text(line) } }
-                }
-                Text("Локальное приложение виртуального компьютера · входящие доступны той же модели.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            } else {
-                Text(pageTitle, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
-                Text("URL: $url", color = EwMuted, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-            }
-        }
-        if (commands.isNotEmpty()) {
-            CardBox {
-                Text("КОМАНДЫ АГЕНТА", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-                commands.forEach { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall) }
-            }
-        }
-        if (note.isNotBlank()) {
-            CardBox {
-                Text("ПРИВАТНАЯ ЗАМЕТКА · ЛОКАЛЬНО", color = EwError, style = MaterialTheme.typography.labelSmall)
-                Text(note, color = EwError)
-                Text("Не отправлена на сайт.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        Text("Окно отображает открытую публичную страницу. Управление браузером и команды агента здесь отключены.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
-    }
+    Text(url,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall,maxLines=2)
+   }
+  }
+  if(commands.isNotEmpty())CardBox{
+   Text("ПОСЛЕДНИЕ КОМАНДЫ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+   commands.forEach{Text(it,color=EwText,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall)}
+  }
+  if(note.isNotBlank())CardBox{
+   Text("ЛОКАЛЬНАЯ ПРИВАТНАЯ ЗАМЕТКА",color=EwWarn,style=MaterialTheme.typography.labelSmall)
+   Text(note,color=EwText,style=MaterialTheme.typography.bodySmall)
+   Text("Заметка хранится на устройстве и не публикуется на сайте.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+  }
+ }
 }
 
 @Composable
