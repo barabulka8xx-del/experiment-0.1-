@@ -4,8 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class AgentDecision(
     val observation: String, val action: String, val url: String, val note: String,
@@ -51,42 +49,18 @@ Choose one useful next action. Keep observation concise.
 """.trimIndent()
         val normalizedModelId = modelId.trim().removePrefix("models/")
         require(normalizedModelId.isNotBlank()) { "Не выбрана модель Gemini." }
-        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/$normalizedModelId:generateContent")
-            .openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 15000
-            connection.readTimeout = 60000
-            connection.doOutput = true
-            connection.setRequestProperty("x-goog-api-key", apiKey.trim())
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("Accept", "application/json")
-            val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
-                JSONArray().put(JSONObject().put("text", prompt)))))
-                .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
-                    .put("maxOutputTokens", 2048).put("thinkingConfig", JSONObject().put("thinkingLevel", "HIGH")))
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                val message = try { JSONObject(response).getJSONObject("error").optString("message") }
-                    catch (_: Exception) { "HTTP $code" }
-                val retry = Regex("retryDelay[^0-9]*([0-9]+)").find(response)?.groupValues?.get(1)?.toLongOrNull()
-                throw ApiRequestException("Gemini API HTTP $code: $message", code, retry)
-            }
-            val root = JSONObject(response)
-            val raw = root.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
-                .getJSONArray("parts").getJSONObject(0).getString("text")
-            val json = JSONObject(raw)
-            val action = json.optString("action", "finish")
-            require(action in setOf("open_url", "save_note", "send_max", "command", "finish")) { "ИИ вернул неизвестное действие." }
-            val usage = root.optJSONObject("usageMetadata")
-            AgentDecision(json.optString("observation"), action, json.optString("url"),
-                json.optString("note"), json.optString("command"),
-                usage?.optLong("promptTokenCount", 0L) ?: 0L,
-                usage?.optLong("candidatesTokenCount", 0L) ?: 0L,
-                root.optString("modelVersion", modelId))
-        } finally { connection.disconnect() }
+        val brokerResponse = ApiBroker.generateGemini(apiKey, normalizedModelId, prompt, 2048)
+        val root = brokerResponse.payload
+        val raw = root.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+            .getJSONArray("parts").getJSONObject(0).getString("text")
+        val json = JSONObject(raw)
+        val action = json.optString("action", "finish")
+        require(action in setOf("open_url", "save_note", "send_max", "command", "finish")) { "ИИ вернул неизвестное действие." }
+        val usage = root.optJSONObject("usageMetadata")
+        AgentDecision(json.optString("observation"), action, json.optString("url"),
+            json.optString("note"), json.optString("command"),
+            usage?.optLong("promptTokenCount", 0L) ?: 0L,
+            usage?.optLong("candidatesTokenCount", 0L) ?: 0L,
+            root.optString("modelVersion", modelId))
     }
 }
