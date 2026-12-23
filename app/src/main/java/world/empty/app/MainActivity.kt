@@ -381,7 +381,8 @@ private fun SetupWizard(
      Text("DEBIAN · ARM64 · PRoot",color=EwAmber,style=MaterialTheme.typography.labelSmall)
      Text(when(state.profile){"standard"->"СТАНДАРТНЫЙ · 500 МБ";"extended"->"РАСШИРЕННЫЙ · 1 ГБ";else->"МИНИМАЛЬНЫЙ · 250 МБ"},color=EwText,style=MaterialTheme.typography.titleMedium)
      if(installed){Text("УСТАНОВЛЕНО",color=EwOk,style=MaterialTheme.typography.headlineSmall);LinearProgressIndicator(progress={1f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
-     else if(state.installBusy){Text("${state.installPercent}%",color=EwText,style=MaterialTheme.typography.headlineLarge,fontFamily=FontFamily.Monospace);LinearProgressIndicator(progress={state.installPercent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
+     else if(state.installBusy&&state.installPercent>0){Text("${state.installPercent}%",color=EwText,style=MaterialTheme.typography.headlineLarge,fontFamily=FontFamily.Monospace);LinearProgressIndicator(progress={state.installPercent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)}
+     else if(state.installBusy)LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)
      else Text("Ожидание установщика",color=EwMuted)
      Text(state.installProgress,color=EwText,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
     }
