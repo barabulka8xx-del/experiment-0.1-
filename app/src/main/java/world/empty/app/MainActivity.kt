@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
                                         val info = GeminiApi.validate(token, modelId.trim())
                                         val record = registry.add(name, info.id)
                                         ApiKeyStore(context, record.id).save(token)
+                                        context.getSharedPreferences("empty_world_experiment_${record.id}", 0).edit().putInt("setup_flow_version", 1).apply()
                                         context.getSharedPreferences("empty_world_model_info_${record.id}", 0).edit()
                                             .putString("id", info.id).putString("display_name", info.displayName)
                                             .putLong("input_limit", info.inputTokenLimit).putLong("output_limit", info.outputTokenLimit)
@@ -314,7 +315,7 @@ class MainActivity : ComponentActivity() {
                             linuxInstalled = linux.isInstalled(),
                             readiness = linux.readinessReport(),
                             onLaunchAgent = { store.change { it.copy(agentConsole = true) } },
-                            onRestartSetup = { store.change { it.copy(setupStep = 0) } }
+                            onRestartSetup = { prefs.edit().putBoolean("setup_complete", false).putInt("setup_flow_version", 1).apply(); store.change { it.copy(setupStep = 0, installProgress = "Ожидание", installPercent = 0) } }
                         )
                     }
                 }
