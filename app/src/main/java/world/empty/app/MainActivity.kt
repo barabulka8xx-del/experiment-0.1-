@@ -9,6 +9,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
@@ -41,9 +47,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val EwBg = Color(0xFF050505)
-private val EwCard = Color(0xFF141414)
-private val EwSelected = Color(0xFF211D15)
+private val EwBg = Color(0xFF0B0B0A)
+private val EwCard = Color(0xE81A1916)
+private val EwSelected = Color(0xD829241A)
 private val EwAmber = Color(0xFFC6A45A)
 private val EwBorder = Color(0xFF2A2A2A)
 private val EwText = Color(0xFFF4F1EA)
@@ -123,9 +129,10 @@ class MainActivity : ComponentActivity() {
             }
 
             EmptyWorldTheme {
+                MatteBackdrop {
                 Surface(
-                    Modifier.fillMaxSize().background(EwBg),
-                    color = EwBg
+                    Modifier.fillMaxSize(),
+                    color = Color.Transparent
                 ) {
                     if (activeExperimentId.isBlank()) {
                         ExperimentHome(
@@ -324,6 +331,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -354,7 +362,7 @@ private fun SetupWizard(
  val context=LocalContext.current
  val linux=remember(experimentId){LinuxEnvironment(context,experimentId)}
  val installed=linux.isInstalled()
- Column(Modifier.fillMaxSize().background(EwBg).statusBarsPadding().navigationBarsPadding().imePadding()
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
   .verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f)){Text("EMPTY WORLD",color=EwAmber,style=MaterialTheme.typography.titleMedium);Text("ПЕРВИЧНАЯ НАСТРОЙКА · V0.6",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
@@ -443,7 +451,7 @@ private fun MainShell(
  onExtraAction:(String,String)->Unit,installedPackages:Set<String>,linuxInstalled:Boolean,
  readiness:String,onLaunchAgent:()->Unit,onRestartSetup:()->Unit
 ){
- Column(Modifier.fillMaxSize().background(EwBg).statusBarsPadding().navigationBarsPadding()){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()){
   Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
    TextButton(onClick=onExit){Text("← Миры",color=EwMuted)}
    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -465,7 +473,11 @@ private fun MainShell(
       listOf("Компьютер","Переписка","MAX","История").forEachIndexed{i,label->Tab(selected=state.experimentView.ordinal==i,onClick={onView(ExperimentView.values()[i])},text={Text(label,maxLines=1)})}
      }
      Spacer(Modifier.height(10.dp))
-     AnimatedContent(targetState=state.experimentView,label="ew-main-content"){view->
+     AnimatedContent(
+     targetState=state.experimentView,
+     transitionSpec={ (fadeIn(tween(260))+slideInHorizontally(tween(260)){it/14}) togetherWith (fadeOut(tween(180))+slideOutHorizontally(tween(180)){-it/20}) },
+     label="ew-main-content"
+    ){view->
       when(view){
        ExperimentView.PC->PcObserver(experimentId)
        ExperimentView.CHAT->ChatPanel(state,onDraft,onSender,onSend,apiConnected)
@@ -661,90 +673,143 @@ private fun SettingsPanel(
  var modelMenu by remember{mutableStateOf(false)}
  var lookupBusy by remember{mutableStateOf(false)}
  var lookupMessage by remember{mutableStateOf("")}
- Column(Modifier.fillMaxSize().background(EwBg).verticalScroll(rememberScrollState()).imePadding().padding(horizontal=18.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Text("Настройки",color=EwText,style=MaterialTheme.typography.headlineMedium)
-  Text("УПРАВЛЕНИЕ ЭКСПЕРИМЕНТОМ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
-  CardBox{
-   Text("Подключение ИИ",color=EwText,style=MaterialTheme.typography.titleLarge)
-   Text("GOOGLE AI STUDIO · GEMINI",color=EwAmber,style=MaterialTheme.typography.labelSmall)
-   OutlinedTextField(value=state.selectedModel,onValueChange=onModel,modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("ID модели")},shape=RoundedCornerShape(14.dp))
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-    OutlinedButton(onClick={
-     scope.launch{
-      lookupBusy=true;lookupMessage="Запрашиваем каталог Google AI Studio…"
-      try{
-       val key=state.apiKey.trim().ifBlank{keyStore.read().orEmpty()}
-       modelOptions=GeminiApi.listModels(key)
-       lookupMessage=if(modelOptions.isEmpty())"Нет доступных моделей с generateContent." else "Получено моделей: ${modelOptions.size}"
-       if(modelOptions.isNotEmpty()&&state.selectedModel !in modelOptions.map{it.id})onModel(modelOptions.first().id)
-      }catch(e:Exception){lookupMessage="Ошибка списка моделей: ${e.message?: "неизвестная ошибка"}"}
-      finally{lookupBusy=false}
+ var section by remember(experimentId){mutableIntStateOf(0)}
+ val labels=listOf("ИИ и API","Linux","Хранилище","Система")
+ Column(Modifier.fillMaxSize().imePadding().padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    Text("Центр управления",color=EwText,style=MaterialTheme.typography.headlineMedium)
+    Text("НАСТРОЙКИ ЭТОГО МИРА · "+experimentId,color=EwMuted,style=MaterialTheme.typography.labelSmall,maxLines=1)
+   }
+   MattePill(if(keyStore.hasKey())"API ACTIVE" else "API OFFLINE",highlighted=keyStore.hasKey())
+  }
+  ScrollableTabRow(selectedTabIndex=section,containerColor=Color.Transparent,contentColor=EwAmber,edgePadding=0.dp,divider={HorizontalDivider(color=EwBorder)}){
+   labels.forEachIndexed{i,label->Tab(selected=section==i,onClick={section=i},text={Text(label,maxLines=1)})}
+  }
+  AnimatedContent(
+   targetState=section,
+   modifier=Modifier.weight(1f),
+   transitionSpec={ (fadeIn(tween(220))+slideInHorizontally(tween(220)){it/16}) togetherWith (fadeOut(tween(160))+slideOutHorizontally(tween(160)){-it/24}) },
+   label="settings-sections"
+  ){page->
+   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    when(page){
+     0->{
+      MatteCard{
+       Row(verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+         Text("Подключение модели",color=EwText,style=MaterialTheme.typography.titleLarge)
+         Text("GOOGLE AI STUDIO · GEMINI API",color=EwAmber,style=MaterialTheme.typography.labelSmall)
+        }
+        MattePill(if(keyStore.hasKey())"КЛЮЧ СОХРАНЁН" else "НУЖЕН КЛЮЧ",highlighted=keyStore.hasKey())
+       }
+       Text("Ключ проверяется реальным запросом к Google. Список моделей загружается из API, а не из зашитого каталога.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+       OutlinedTextField(value=state.apiKey,onValueChange=onKey,modifier=Modifier.fillMaxWidth(),label={Text("API key")},singleLine=true,
+        visualTransformation=if(state.apiVisible)VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
+        trailingIcon={TextButton(onClick={onVisible(!state.apiVisible)}){Text(if(state.apiVisible)"Скрыть" else "Показать")}},shape=RoundedCornerShape(15.dp))
+       Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+        OutlinedButton(onClick={
+         scope.launch{
+          lookupBusy=true;lookupMessage="Запрашиваем список моделей у Google…"
+          try{
+           val key=state.apiKey.trim().ifBlank{keyStore.read().orEmpty()}
+           modelOptions=GeminiApi.listModels(key)
+           lookupMessage=if(modelOptions.isEmpty())"API не вернуло моделей с generateContent." else "Получено моделей: "+modelOptions.size+". Данные пришли от API."
+           if(modelOptions.isNotEmpty()&&state.selectedModel !in modelOptions.map{it.id})onModel(modelOptions.first().id)
+          }catch(e:Exception){lookupMessage="Ошибка каталога: "+(e.message?: "сетевая ошибка")}
+          finally{lookupBusy=false}
+         }
+        },enabled=!lookupBusy&&(state.apiKey.isNotBlank()||keyStore.hasKey()),modifier=Modifier.weight(1f)){Text(if(lookupBusy)"Загрузка…" else "Получить модели")}
+        Box{
+         TextButton(onClick={modelMenu=true},enabled=modelOptions.isNotEmpty()){Text("Выбрать")}
+         DropdownMenu(expanded=modelMenu,onDismissRequest={modelMenu=false}){
+          modelOptions.forEach{option->DropdownMenuItem(text={Column{Text(option.displayName);Text(option.id,color=EwMuted,style=MaterialTheme.typography.labelSmall)}},onClick={onModel(option.id);modelMenu=false})}
+         }
+        }
+       }
+       OutlinedTextField(value=state.selectedModel,onValueChange=onModel,modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("ID выбранной модели")},shape=RoundedCornerShape(15.dp))
+       Button(onClick=onCheckApi,enabled=(state.apiKey.isNotBlank()||keyStore.hasKey())&&!state.apiBusy,modifier=Modifier.fillMaxWidth().height(52.dp)){
+        Text(if(state.apiBusy)"Проверяем соединение…" else "Проверить API и сохранить ключ")
+       }
+       if(keyStore.hasKey())OutlinedButton(onClick=onDeleteKey,modifier=Modifier.fillMaxWidth()){Text("Удалить защищённый ключ")}
+       if(lookupMessage.isNotBlank())Text(lookupMessage,color=EwMuted,style=MaterialTheme.typography.bodySmall)
+       if(state.apiMessage.isNotBlank())Text(state.apiMessage,color=if(state.apiMessage.contains("ошибка",true)||state.apiMessage.contains("не пройдена",true))EwError else EwOk,style=MaterialTheme.typography.bodySmall)
+       Text("Лимиты RPM/TPM/RPD не публикуются этим API для чтения приложением. Здесь показывается только контекст модели, возвращённый API; лимиты тарифа не выдумываются.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+      }
+      MatteCard{
+       Text("Параметры модели",color=EwText,style=MaterialTheme.typography.titleLarge)
+       Text("Активная модель: "+state.selectedModel,color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
+       Text("Входной и выходной контекст: значения из ответа модели после успешной проверки.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+      }
      }
-    },enabled=!lookupBusy&&(state.apiKey.isNotBlank()||keyStore.hasKey()),modifier=Modifier.weight(1f)){Text(if(lookupBusy)"Загрузка…" else "Обновить список")}
-    Box{
-     TextButton(onClick={modelMenu=true},enabled=modelOptions.isNotEmpty()){Text("Выбрать")}
-     DropdownMenu(expanded=modelMenu,onDismissRequest={modelMenu=false}){
-      modelOptions.forEach{option->DropdownMenuItem(text={Column{Text(option.displayName);Text(option.id,color=EwMuted,style=MaterialTheme.typography.labelSmall)}},onClick={onModel(option.id);modelMenu=false})}
+     1->{
+      MatteCard{
+       Row(verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f)){Text("Debian ARM64",color=EwText,style=MaterialTheme.typography.titleLarge);Text("PRoot · APT · СИСТЕМНАЯ СРЕДА",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
+        MattePill(if(linuxInstalled)"УСТАНОВЛЕНА" else "НЕ УСТАНОВЛЕНА",highlighted=linuxInstalled)
+       }
+       Text("Состояние: "+(if(linuxInstalled)"среда доступна" else "сначала пройди обязательную установку"),color=EwMuted,style=MaterialTheme.typography.bodySmall)
+       extraCatalog.forEach{item->
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+          Text(item.title,color=EwText,style=MaterialTheme.typography.bodyMedium)
+          Text(item.description,color=EwMuted,style=MaterialTheme.typography.labelSmall)
+          Text(if(item.id in installed)"УСТАНОВЛЕНО" else "НЕ УСТАНОВЛЕНО",color=if(item.id in installed)EwOk else EwMuted,style=MaterialTheme.typography.labelSmall)
+         }
+         if(item.id in installed)TextButton(onClick={onExtraAction("remove",item.id)},enabled=!state.extraBusy){Text("Удалить")}
+         else TextButton(onClick={onExtraAction("install",item.id)},enabled=linuxInstalled&&!state.extraBusy){Text("Добавить")}
+        }
+        HorizontalDivider(color=EwBorder)
+       }
+       OutlinedButton(onClick={onExtraAction("update","")},enabled=linuxInstalled&&!state.extraBusy,modifier=Modifier.fillMaxWidth()){Text(if(state.extraBusy)"APT выполняется…" else "Обновить индексы APT")}
+       if(state.extraMessage.isNotBlank())Text(state.extraMessage,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall)
+      }
+      MatteCard{
+       Text("Диагностика Linux",color=EwText,style=MaterialTheme.typography.titleMedium)
+       Text(readiness,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
+       OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth()){Text("Обновить диагностику")}
+      }
+     }
+     2->{
+      MatteCard{
+       Text("Диск этого мира",color=EwText,style=MaterialTheme.typography.titleLarge)
+       Text(formatGiB(usedBytes)+" / "+formatGiB(limitBytes)+" ГБ",color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.headlineMedium)
+       val ratio=(usedBytes.toFloat()/limitBytes.coerceAtLeast(1L)).coerceIn(0f,1f)
+       LinearProgressIndicator(progress={ratio},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+        Text("Занято",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+        Text(((ratio*100).toInt()).toString()+"%",color=EwAmber,style=MaterialTheme.typography.labelSmall)
+       }
+       Text("Квота внутри каталога приложения. Это не дополнительная физическая память телефона.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+       Text("Свободно в разделе приложения: "+formatGiB(context.filesDir.usableSpace)+" ГБ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
+      }
+     }
+     else->{
+      MatteCard{
+       Text("Состояние системы",color=EwText,style=MaterialTheme.typography.titleLarge)
+       Text(readiness,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
+       OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth()){Text("Проверить компоненты")}
+      }
+      MatteCard{
+       Text("Первичная настройка",color=EwText,style=MaterialTheme.typography.titleLarge)
+       Text("Запустить мастер установки заново. Уже установленный Debian будет сохранён.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+       OutlinedButton(onClick=onRestartSetup,modifier=Modifier.fillMaxWidth().height(50.dp)){Text("Открыть мастер настройки")}
+      }
+      MatteCard{
+       Text("Безопасность",color=EwText,style=MaterialTheme.typography.titleLarge)
+       Text("API-ключ хранится отдельно для каждого мира с использованием Android Keystore. История, заметки и Linux-среда также изолированы.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
+      }
      }
     }
    }
-   if(lookupMessage.isNotBlank())Text(lookupMessage,color=EwMuted,style=MaterialTheme.typography.labelSmall)
-   HorizontalDivider(color=EwBorder)
-   OutlinedTextField(value=state.apiKey,onValueChange=onKey,modifier=Modifier.fillMaxWidth(),label={Text("API-ключ")},singleLine=true,
-    visualTransformation=if(state.apiVisible)VisualTransformation.None else PasswordVisualTransformation(),
-    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
-    trailingIcon={TextButton(onClick={onVisible(!state.apiVisible)}){Text(if(state.apiVisible)"Скрыть" else "Показать")}},shape=RoundedCornerShape(14.dp))
-   Button(onClick=onCheckApi,enabled=(state.apiKey.isNotBlank()||keyStore.hasKey())&&!state.apiBusy,modifier=Modifier.fillMaxWidth().height(50.dp)){
-    Text(if(state.apiBusy)"Проверяем подключение…" else "Проверить API и сохранить")
-   }
-   if(keyStore.hasKey())OutlinedButton(onClick=onDeleteKey,modifier=Modifier.fillMaxWidth()){Text("Удалить сохранённый ключ")}
-   if(state.apiMessage.isNotBlank())Text(state.apiMessage,color=if(state.apiMessage.contains("ошибка",true)||state.apiMessage.contains("не пройдена",true))EwError else EwMuted,style=MaterialTheme.typography.bodySmall)
-   Text("Ключ хранится с использованием Android Keystore. Лимиты RPM/TPM/RPD аккаунта не выдаются этим API; приложение не подменяет их догадками.",color=EwMuted,style=MaterialTheme.typography.labelSmall)
   }
-  CardBox{
-   Row(verticalAlignment=Alignment.CenterVertically){
-    Column(Modifier.weight(1f)){Text("Linux-среда",color=EwText,style=MaterialTheme.typography.titleLarge);Text("DEBIAN ARM64 · PROOT",color=EwMuted,style=MaterialTheme.typography.labelSmall)}
-    Text(if(linuxInstalled)"УСТАНОВЛЕНА" else "НЕ УСТАНОВЛЕНА",color=if(linuxInstalled)EwOk else EwError,style=MaterialTheme.typography.labelSmall)
-   }
-   Text("Установка и управление дополнительными пакетами Debian APT.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
-   extraCatalog.forEach{item->
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-      Text(item.title,color=EwText,style=MaterialTheme.typography.bodyMedium)
-      Text(if(item.id in installed)"Установлено" else "Не установлено",color=EwMuted,style=MaterialTheme.typography.labelSmall)
-     }
-     if(item.id in installed)TextButton(onClick={onExtraAction("remove",item.id)},enabled=!state.extraBusy){Text("Удалить")}
-     else TextButton(onClick={onExtraAction("install",item.id)},enabled=linuxInstalled&&!state.extraBusy){Text("Установить")}
-    }
-   }
-   OutlinedButton(onClick={onExtraAction("update","")},enabled=linuxInstalled&&!state.extraBusy,modifier=Modifier.fillMaxWidth()){Text(if(state.extraBusy)"Выполняется…" else "Обновить пакеты Debian")}
-   if(state.extraMessage.isNotBlank())Text(state.extraMessage,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall)
-  }
-  CardBox{
-   Text("Хранилище эксперимента",color=EwText,style=MaterialTheme.typography.titleLarge)
-   Text("${formatGiB(usedBytes)} ГБ / ${formatGiB(limitBytes)} ГБ",color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.headlineSmall)
-   LinearProgressIndicator(progress={(usedBytes.toFloat()/limitBytes.coerceAtLeast(1L)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=EwAmber,trackColor=EwBorder)
-   Text("Квота приложения. Это не дополнительная физическая память телефона.",color=EwMuted,style=MaterialTheme.typography.bodySmall)
-   Text("Свободно в разделе приложения: ${formatGiB(context.filesDir.usableSpace)} ГБ",color=EwMuted,style=MaterialTheme.typography.labelSmall)
-  }
-  CardBox{
-   Text("Диагностика",color=EwText,style=MaterialTheme.typography.titleLarge)
-   Text(readiness,color=EwMuted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
-   OutlinedButton(onClick=onRefresh,modifier=Modifier.fillMaxWidth()){Text("Обновить диагностику")}
-  }
-  OutlinedButton(onClick=onRestartSetup,modifier=Modifier.fillMaxWidth().height(50.dp)){Text("Повторить первичную настройку")}
-  Spacer(Modifier.height(12.dp))
  }
 }
 
 @Composable
 private fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = EwCard),
-        border = androidx.compose.foundation.BorderStroke(1.dp, EwBorder)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
-    }
+    MatteCard(modifier = modifier.padding(vertical = 5.dp), content = content)
 }
 
 private fun formatGiB(bytes: Long): String = String.format(java.util.Locale.US, "%.2f", bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)).replace(".", ",")
