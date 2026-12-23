@@ -36,12 +36,12 @@ fun ProfileScreen(onBack:()->Unit){
   "htop" to "htop · монитор процессов",
   "unzip" to "unzip · ZIP-архивы"
  )
- Column(Modifier.fillMaxSize().background(p.background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+ Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   TextButton(onClick=onBack){Text("← Назад",color=p.muted)}
   Text("Инструменты Linux",color=p.text,style=MaterialTheme.typography.headlineMedium)
   Text("Пакеты Debian APT · управление установленными инструментами",color=p.muted,style=MaterialTheme.typography.bodySmall)
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=p.surface),border=BorderStroke(1.dp,p.border)){
-   Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  MatteCard{
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
     Row(verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f)){Text("DEBIAN ARM64",color=p.muted,style=MaterialTheme.typography.labelSmall);Text(if(linux.isInstalled())"Среда активна" else "Среда не установлена",color=if(linux.isInstalled())p.success else p.error,style=MaterialTheme.typography.titleLarge)}
      Text("${installed.size} пакетов",color=p.gold,fontFamily=FontFamily.Monospace)
@@ -56,8 +56,8 @@ fun ProfileScreen(onBack:()->Unit){
   }
   Text("КАТАЛОГ ПАКЕТОВ",color=p.muted,style=MaterialTheme.typography.labelSmall)
   catalog.forEach{(pkg,title)->
-   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=p.surface),border=BorderStroke(1.dp,p.border)){
-    Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+   MatteCard{
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
       Text(title,color=p.text,style=MaterialTheme.typography.titleSmall)
       Text(pkg,color=p.muted,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelSmall)
@@ -75,8 +75,8 @@ fun ProfileScreen(onBack:()->Unit){
     }
    }
   }
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=p.elevated),border=BorderStroke(1.dp,p.border)){
-   Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+  MatteCard{
+   Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
     Text("РЕЗУЛЬТАТ APT",color=p.gold,style=MaterialTheme.typography.labelSmall)
     Text(output,color=p.text,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
     Text("Размер загрузки и зависимостей рассчитывает сам APT из текущих репозиториев. Фиктивные размеры не показываются.",color=p.muted,style=MaterialTheme.typography.labelSmall)
