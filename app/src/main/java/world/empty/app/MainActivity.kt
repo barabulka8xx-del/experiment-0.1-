@@ -374,7 +374,8 @@ private fun SetupWizard(
     Text(label,color=if(index==state.setupStep.coerceIn(0,2))EwText else EwMuted,style=MaterialTheme.typography.labelSmall)
    }}
   }
-  when(state.setupStep){
+  AnimatedContent(targetState=state.setupStep,transitionSpec={ (fadeIn(tween(280))+slideInHorizontally(tween(280)){it/12}) togetherWith (fadeOut(tween(180))+slideOutHorizontally(tween(180)){-it/18}) },label="setup-step"){step->
+  when(step){
    0->{
     Text("Подготовь компьютер ИИ",style=MaterialTheme.typography.headlineMedium,color=EwText)
     Text("Выбери обязательный базовый комплект. Debian устанавливается на устройство; дополнительные инструменты можно пропустить на следующем этапе.",color=EwMuted)
@@ -422,22 +423,26 @@ private fun SetupWizard(
    }
    else->{Text("Настройка завершена",style=MaterialTheme.typography.headlineMedium,color=EwText);Button(onClick=onStart,modifier=Modifier.fillMaxWidth()){Text("Открыть EMPTY WORLD")}}
   }
+  }
  }
 }
 
 @Composable
 private fun ProfileChoice(title:String,size:String,subtitle:String,selected:Boolean,onClick:()->Unit,features:List<String>,cons:List<String>){
- Card(modifier=Modifier.fillMaxWidth().clickable(onClick=onClick),shape=RoundedCornerShape(18.dp),
-  colors=CardDefaults.cardColors(containerColor=if(selected)EwSelected else EwCard),
-  border=androidx.compose.foundation.BorderStroke(if(selected)1.5.dp else 1.dp,if(selected)EwAmber else EwBorder)){
-  Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   Row(verticalAlignment=Alignment.CenterVertically){
-    RadioButton(selected=selected,onClick=onClick,colors=RadioButtonDefaults.colors(selectedColor=EwAmber))
-    Column(Modifier.weight(1f)){Text(title,color=EwText,style=MaterialTheme.typography.titleMedium);Text(subtitle,color=EwMuted,style=MaterialTheme.typography.bodySmall)}
-    Text(size,color=EwAmber,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.titleMedium)
+ MatteCard(modifier=Modifier.clickable(onClick=onClick),selected=selected){
+  Row(verticalAlignment=Alignment.CenterVertically){
+   RadioButton(selected=selected,onClick=onClick,colors=RadioButtonDefaults.colors(selectedColor=EwAmber))
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    Text(title,color=EwText,style=MaterialTheme.typography.titleMedium)
+    Text(subtitle,color=EwMuted,style=MaterialTheme.typography.bodySmall)
    }
-   features.forEach{Text("✓  $it",color=EwOk,style=MaterialTheme.typography.bodySmall)}
-   cons.forEach{Text("—  $it",color=EwMuted,style=MaterialTheme.typography.bodySmall)}
+   MattePill(size,highlighted=selected)
+  }
+  androidx.compose.animation.AnimatedVisibility(visible=selected,enter=fadeIn(tween(220))+androidx.compose.animation.expandVertically(tween(220)),exit=fadeOut(tween(140))+androidx.compose.animation.shrinkVertically(tween(140))){
+   Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+    features.forEach{Text("✓  "+it,color=EwOk,style=MaterialTheme.typography.bodySmall)}
+    cons.forEach{Text("—  "+it,color=EwMuted,style=MaterialTheme.typography.bodySmall)}
+   }
   }
  }
 }
