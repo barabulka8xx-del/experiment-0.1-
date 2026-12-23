@@ -117,7 +117,9 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) { emptyList() }
                 store.change { it.copy(messages = saved, readiness = linux.readinessReport(), selectedModel = modelPrefs.getString("id", it.selectedModel) ?: it.selectedModel,
                     apiMessage = if (keyStore.hasKey()) "API-ключ уже сохранён в Android Keystore." else "Подключите API для запуска одного ИИ.") }
-                if (linux.isInstalled()) store.change { it.copy(setupStep = if (prefs.getBoolean("setup_complete", false)) 3 else 2) }
+                if (linux.isInstalled() && prefs.getBoolean("setup_complete", false)) {
+                    store.change { it.copy(setupStep = 3) }
+                }
             }
 
             EmptyWorldTheme {
@@ -136,7 +138,14 @@ class MainActivity : ComponentActivity() {
                             onSelect = { item ->
                                 activeExperimentId = item.id
                                 homeSettings = false
-                                store.change { it.copy(setupStep = if (LinuxEnvironment(context, item.id).isInstalled()) { if (context.getSharedPreferences("empty_world_experiment_${item.id}", 0).getBoolean("setup_complete", false)) 3 else 2 } else 0, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
+                                val itemPrefs = context.getSharedPreferences("empty_world_experiment_${item.id}", 0)
+                                val needsSetupRefresh = itemPrefs.getInt("setup_flow_version", 0) < 1
+                                if (needsSetupRefresh) {
+                                    itemPrefs.edit().putInt("setup_flow_version", 1).putBoolean("setup_complete", false).apply()
+                                }
+                                val installed = LinuxEnvironment(context, item.id).isInstalled()
+                                val nextStep = if (needsSetupRefresh) 0 else if (installed && itemPrefs.getBoolean("setup_complete", false)) 3 else if (installed) 2 else 0
+                                store.change { it.copy(setupStep = nextStep, tab = MainTab.EXPERIMENT, selectedModel = item.modelId) }
                             },
                             onCreate = { name, token, modelId ->
                                 scope.launch {
@@ -164,21 +173,26 @@ class MainActivity : ComponentActivity() {
                     } else if (state.setupStep < 3) {
                         SetupWizard(
                             state = state,
+                            experimentId = activeExperimentId,
                             onProfile = { v -> store.change { it.copy(profile = v) } },
                             onStep = { v -> store.change { it.copy(setupStep = v) } },
                             onInstall = {
-                                store.change { it.copy(setupStep = 1, installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
-                                scope.launch {
-                                    try {
-                                        linux.install { msg ->
-                                            store.change { old -> old.copy(installProgress = msg,
-                                                installPercent = Regex("(\\d+)%").find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: old.installPercent) }
+                                if (linux.isInstalled()) {
+                                    store.change { it.copy(setupStep = 1, installBusy = false, installPercent = 100, installProgress = "Debian уже установлен. Существующая среда сохранена.") }
+                                } else {
+                                    store.change { it.copy(setupStep = 1, installBusy = true, installProgress = "Подготовка Debian…", installPercent = 0) }
+                                    scope.launch {
+                                        try {
+                                            linux.install { msg ->
+                                                store.change { old -> old.copy(installProgress = msg,
+                                                    installPercent = Regex("(\\d+)%").find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: old.installPercent) }
+                                            }
+                                            val pkgs = basePackages(state.profile)
+                                            withContext(Dispatchers.IO) { linux.installPackages(pkgs) }
+                                            store.change { it.copy(installBusy = false, setupStep = 2, installProgress = "Базовый комплект установлен.") }
+                                        } catch (e: Exception) {
+                                            store.change { it.copy(installBusy = false, installProgress = "Ошибка: ${e.message ?: "неизвестно"}") }
                                         }
-                                        val pkgs = basePackages(state.profile)
-                                        withContext(Dispatchers.IO) { linux.installPackages(pkgs) }
-                                        store.change { it.copy(installBusy = false, setupStep = 2, installProgress = "Базовый комплект установлен.") }
-                                    } catch (e: Exception) {
-                                        store.change { it.copy(installBusy = false, installProgress = "Ошибка: ${e.message ?: "неизвестно"}") }
                                     }
                                 }
                             },
@@ -328,12 +342,12 @@ private val extraCatalog = listOf(
 
 @Composable
 private fun SetupWizard(
-    state: UiState, onProfile: (String) -> Unit, onStep: (Int) -> Unit, onInstall: () -> Unit,
+    state: UiState, experimentId: String, onProfile: (String) -> Unit, onStep: (Int) -> Unit, onInstall: () -> Unit,
     onToggleExtra: (String) -> Unit, onInstallExtras: () -> Unit, onRefresh: () -> Unit,
     onStart: () -> Unit, onRetry: () -> Unit
 ) {
     val context = LocalContext.current
-    val linux = remember { LinuxEnvironment(context) }
+    val linux = remember(experimentId) { LinuxEnvironment(context, experimentId) }
     val installationFacts = remember {
         listOf(
             "Linux — семейство операционных систем на базе ядра Linux.",
@@ -433,10 +447,12 @@ private fun SetupWizard(
             }
             1 -> {
                 Text("Установка Linux", style = MaterialTheme.typography.headlineSmall, color = EwText)
-                Text("Устанавливается выбранная Debian-среда. Приложение перейдёт дальше после реального завершения установки.", color = EwMuted)
+                Text(if (linux.isInstalled()) "Debian уже установлен на устройстве. Существующая Linux-среда будет сохранена; повторное скачивание не требуется." else "Устанавливается выбранная Debian-среда. Приложение перейдёт дальше после реального завершения установки.", color = EwMuted)
                 CardBox(Modifier.fillMaxWidth()) {
                     Text(when (state.profile) { "standard" -> "СТАНДАРТНЫЙ · 500 МБ"; "extended" -> "РАСШИРЕННЫЙ · 1 ГБ"; else -> "МИНИМАЛЬНЫЙ · 250 МБ" }, color = EwAmber, style = MaterialTheme.typography.labelLarge)
-                    if (state.installPercent > 0) {
+                    if (linux.isInstalled()) {
+                        Text("УСТАНОВЛЕНО", color = EwOk, style = MaterialTheme.typography.titleLarge)
+                    } else if (state.installPercent > 0) {
                         Text(state.installPercent.toString() + "%", style = MaterialTheme.typography.headlineLarge, color = EwText)
                         LinearProgressIndicator({ state.installPercent / 100f }, Modifier.fillMaxWidth(), color = EwAmber, trackColor = EwBorder)
                     } else {
@@ -451,7 +467,9 @@ private fun SetupWizard(
                         Text(installationFacts[factIndex], color = EwText, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                if (!state.installBusy && state.installProgress.startsWith("Ошибка:")) {
+                if (linux.isInstalled() && !state.installBusy) {
+                    Button(onClick = { onStep(2) }, modifier = Modifier.fillMaxWidth()) { Text("Продолжить к дополнительным инструментам") }
+                } else if (!state.installBusy && state.installProgress.startsWith("Ошибка:")) {
                     Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к выбору комплекта") }
                 }
             }
