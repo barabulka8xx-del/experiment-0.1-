@@ -189,12 +189,16 @@ class MainActivity : ComponentActivity() {
                             onToggleExtra = { pkg -> store.change { it.copy(extras = if (pkg in it.extras) it.extras - pkg else it.extras + pkg) } },
                             onInstallExtras = {
                                 val selected = state.extras.toList()
-                                if (selected.isEmpty()) store.change { it.copy(setupStep = 3, readiness = linux.readinessReport()) }
+                                if (selected.isEmpty()) {
+                                    prefs.edit().putBoolean("setup_complete", true).apply()
+                                    store.change { it.copy(setupStep = 3, readiness = linux.readinessReport()) }
+                                }
                                 else scope.launch {
                                     store.change { it.copy(extraBusy = true, extraMessage = "Установка выбранных пакетов…") }
                                     try {
                                         val packagesToInstall = selected.flatMap { if (it == "nano") listOf("nano", "vim") else listOf(it) }
                                         val result = linux.installPackages(packagesToInstall)
+                                        prefs.edit().putBoolean("setup_complete", true).apply()
                                         store.change { it.copy(extraBusy = false, extraMessage = result.takeLast(1600), setupStep = 3, readiness = linux.readinessReport()) }
                                     } catch (e: Exception) {
                                         store.change { it.copy(extraBusy = false, extraMessage = "Ошибка: ${e.message}") }
@@ -334,6 +338,67 @@ private fun SetupWizard(
 ) {
     val context = LocalContext.current
     val linux = remember { LinuxEnvironment(context) }
+    val installationFacts = remember {
+        listOf(
+            "Linux — семейство операционных систем на базе ядра Linux.",
+            "Debian известен стабильностью и большим репозиторием пакетов.",
+            "APT автоматически разрешает зависимости устанавливаемых пакетов.",
+            "Android использует ядро Linux.",
+            "ARM64 — 64-битная архитектура процессоров ARM.",
+            "Git сохраняет историю изменений исходного кода.",
+            "Python широко применяется для автоматизации.",
+            "C используется при создании системного программного обеспечения.",
+            "Node.js позволяет запускать JavaScript вне браузера.",
+            "npm — менеджер пакетов для экосистемы JavaScript.",
+            "SSH обеспечивает защищённое удалённое подключение.",
+            "DNS преобразует доменные имена в IP-адреса.",
+            "HTTPS защищает сетевой обмен с помощью TLS.",
+            "JSON часто используется для обмена данными между приложениями.",
+            "HTTP-коды сообщают результат обработки запроса.",
+            "Переменная PATH помогает находить исполняемые программы.",
+            "Процессы Linux имеют уникальные идентификаторы PID.",
+            "Права Linux включают владельца, группу и остальных пользователей.",
+            "Символические ссылки указывают на другие пути.",
+            "Архив tar часто используют для упаковки файлов.",
+            "Gzip сжимает данные и уменьшает размер архивов.",
+            "Компилятор преобразует исходный код в исполняемую форму.",
+            "Интерпретатор выполняет команды программы во время работы.",
+            "Контейнеры изолируют процессы и часть системных ресурсов.",
+            "Логи помогают находить причины программных ошибок.",
+            "Регулярные выражения ищут текст по заданным шаблонам.",
+            "Оперативная память хранит данные активных процессов.",
+            "Планировщик ОС распределяет процессорное время.",
+            "Пакетный менеджер упрощает установку и обновление программ.",
+            "Открытый исходный код можно изучать и изменять.",
+            "API задаёт правила взаимодействия между программами.",
+            "Токенизация делит текст на единицы обработки языковой моделью.",
+            "Контекстное окно ограничивает объём данных одного запроса ИИ.",
+            "Лимиты API могут зависеть от модели и аккаунта.",
+            "Тайм-аут ограничивает время ожидания сетевого ответа.",
+            "Повтор запроса полезен при временных сетевых сбоях.",
+            "Контрольная сумма помогает обнаружить повреждение файла.",
+            "Файловая система Linux начинается с корневого каталога /.",
+            "Права root предоставляют расширенный доступ к системе.",
+            "Переменные окружения передают настройки запущенным программам.",
+            "Сетевой интерфейс соединяет устройство с сетью.",
+            "Кэширование сокращает повторную загрузку одинаковых данных.",
+            "Свободное место на диске не равно свободной оперативной памяти.",
+            "Процесс может создавать дочерние процессы.",
+            "Сертификаты помогают проверять подлинность защищённых соединений.",
+            "Тесты позволяют обнаруживать ошибки до выпуска приложения.",
+            "Версионирование помогает отслеживать развитие проекта.",
+            "Зависимости — библиотеки и программы, нужные другому ПО.",
+            "Архитектура ARM64 широко используется в мобильных устройствах.",
+            "Надёжное приложение должно корректно обрабатывать сетевые ошибки."
+        )
+    }
+    var factIndex by remember { mutableStateOf(0) }
+    LaunchedEffect(state.installBusy) {
+        while (state.installBusy) {
+            kotlinx.coroutines.delay(4500)
+            factIndex = (factIndex + 1) % installationFacts.size
+        }
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
         Text("EMPTY WORLD", style = MaterialTheme.typography.labelLarge, color = EwAmber)
         Spacer(Modifier.height(12.dp))
@@ -380,6 +445,12 @@ private fun SetupWizard(
                     }
                     Text(state.installProgress, color = EwText)
                     Text("Отображается фактический статус установщика. Скорость не подменяется расчётной анимацией.", color = EwMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ИНТЕРЕСНЫЙ ФАКТ · ${factIndex + 1}/50", color = EwAmber, style = MaterialTheme.typography.labelSmall)
+                        Text(installationFacts[factIndex], color = EwText, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
                 if (!state.installBusy && state.installProgress.startsWith("Ошибка:")) {
                     Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Вернуться к выбору комплекта") }
